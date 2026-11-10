@@ -31,3 +31,14 @@ Off-device backup requires an actual destination. A local Git bundle is useful
 for transfer but does not protect against loss of this laptop. Clean-install VM
 validation, suspend/resume and HDMI tests are still required; passing fixtures
 does not establish these properties. Security-baseline settings were not changed.
+
+## User-confirmed follow-up
+
+The owner confirms that both brightness keys work and the laptop charges to 100%.
+No charging limits were changed. Earlier 40/70 kernel readings are a point-in-time
+observation, not evidence that this laptop is permanently capped at 70%.
+
+The battery icon no longer forces red while discharging: it inherits the normal
+bar color, with the native low-battery warning at 15%; charging and full icons
+remain green. Live and repository i3status configurations match after home-path
+rendering.

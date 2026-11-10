@@ -15,8 +15,9 @@ order += "memory"
 order += "tztime local"
 
 battery all {
+    # Discharging inherits normal/low-battery color; charging and full are green.
     format = "%status %percentage"
-    status_bat = "<span foreground='#ff7777' font_family='FontAwesome'></span>"
+    status_bat = "<span font_family='FontAwesome'></span>"
     status_chr = "<span foreground='#88cc88' font_family='FontAwesome'></span>"
     status_full = "<span foreground='#88cc88' font_family='FontAwesome'></span>"
     status_unk = "<span font_family='FontAwesome'></span>"
