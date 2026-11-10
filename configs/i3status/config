@@ -52,3 +52,4 @@ volume master {
     format = "<span font_family='FontAwesome'></span> %volume"
     format_muted = "<span foreground='#777777' font_family='FontAwesome'></span> muted"
 }
+

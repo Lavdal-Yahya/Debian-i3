@@ -28,3 +28,8 @@ id_ed25519
 *.tmp
 
 /local-backups/
+
+# Machine-specific package inventories
+/packages/apt-manual.txt
+/packages/installed-versions.tsv
+/packages/enabled-units.txt
