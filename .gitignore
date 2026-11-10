@@ -1,0 +1,30 @@
+# Original machine snapshots
+/snapshots/
+
+# Local backups
+*.bak
+*.backup
+*.backup-*
+*.swp
+*~
+
+# Secrets and credentials
+.env
+.env.*
+*.pem
+*.key
+id_rsa
+id_ed25519
+*credentials*
+*token*
+
+# Runtime state and histories
+.zsh_history
+.cache/
+.local/state/
+
+# Temporary files
+*.log
+*.tmp
+
+/local-backups/

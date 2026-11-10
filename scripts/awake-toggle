@@ -1,0 +1,37 @@
+#!/bin/sh
+set -eu
+
+state_dir="$HOME/.cache/i3-awake"
+marker="$state_dir/enabled"
+mkdir -p "$state_dir"
+
+action="${1:-toggle}"
+
+if [ "$action" = "toggle" ]; then
+    if [ -f "$marker" ]; then
+        action=off
+    else
+        action=on
+    fi
+fi
+
+case "$action" in
+    on)
+        xset s off
+        xset -dpms
+        touch "$marker"
+        ;;
+    off)
+        xset s 600
+        xset +dpms
+        xset dpms 0 0 600
+        rm -f "$marker"
+        ;;
+    *)
+        printf 'Usage: awake-toggle [on|off|toggle]\n' >&2
+        exit 1
+        ;;
+esac
+
+# Refresh the bar immediately.
+pkill -USR1 -u "$(id -u)" -x i3status || true

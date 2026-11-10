@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+
+set -e
+
+if xrandr --query | grep -q '^HDMI-1 connected'; then
+    xrandr \
+        --output eDP-1 --primary --auto \
+        --output HDMI-1 --mode 2560x1440 --rate 59.95 --above eDP-1
+else
+    xrandr \
+        --output HDMI-1 --off \
+        --output eDP-1 --primary --auto
+fi

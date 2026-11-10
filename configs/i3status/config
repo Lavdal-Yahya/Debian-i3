@@ -1,0 +1,54 @@
+general {
+    output_format = "i3bar"
+    colors = true
+    interval = 5
+    markup = "pango"
+    color_good = "#ffffff"
+    color_degraded = "#ffcc66"
+    color_bad = "#ff6666"
+}
+
+order += "volume master"
+order += "battery all"
+order += "disk /"
+order += "memory"
+order += "tztime local"
+
+battery all {
+    format = "%status %percentage"
+    status_bat = "<span foreground='#ff7777' font_family='FontAwesome'></span>"
+    status_chr = "<span foreground='#88cc88' font_family='FontAwesome'></span>"
+    status_full = "<span foreground='#88cc88' font_family='FontAwesome'></span>"
+    status_unk = "<span font_family='FontAwesome'></span>"
+    format_down = "No battery"
+    low_threshold = 15
+    threshold_type = "percentage"
+}
+
+disk "/" {
+    format = "<span font_family='FontAwesome'></span>  %avail"
+}
+
+memory {
+    format = "<span font_family='FontAwesome'></span>  %used | %available"
+    threshold_degraded = "1G"
+    format_degraded = "<span font_family='FontAwesome'></span>  %used | %available"
+}
+
+tztime local {
+    format = "%Y-%m-%d %H:%M"
+}
+
+order += "path_exists awake"
+
+path_exists awake {
+    path = "__HOME__/.cache/i3-awake/enabled"
+    format = "<span foreground='#88cc88' font_family='FontAwesome'></span>"
+    format_down = "<span foreground='#777777' font_family='FontAwesome'></span>"
+}
+
+volume master {
+    device = "pulse"
+    format = "<span font_family='FontAwesome'></span> %volume"
+    format_muted = "<span foreground='#777777' font_family='FontAwesome'></span> muted"
+}

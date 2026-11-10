@@ -1,0 +1,304 @@
+
+# ============================================================
+#  MAGICBOOK i3 CONFIG
+#  Debian 13 + i3wm
+#  Lightweight | Battery Efficient | Development
+# ============================================================
+
+
+# ============================================================
+#  1. GENERAL
+# ============================================================
+
+set $mod Mod4
+
+font pango:monospace 8
+
+# Preferred applications
+set $terminal xfce4-terminal
+set $browser firefox-esr
+set $filemanager thunar
+
+# Drag floating windows with Super + Mouse
+floating_modifier $mod
+
+tiling_drag modifier titlebar
+
+
+# ============================================================
+#  2. STARTUP APPLICATIONS
+# ============================================================
+
+# XDG autostart applications
+exec --no-startup-id dex --autostart --environment i3
+
+# Lock screen before suspend
+exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock --nofork
+
+# NetworkManager tray
+exec --no-startup-id nm-applet
+
+# Start each login with the normal 10-minute timeout
+exec --no-startup-id ~/.local/bin/awake-toggle off
+
+# Toggle keeping the screen on
+bindsym $mod+Escape exec --no-startup-id ~/.local/bin/awake-toggle
+
+# No compositor or wallpaper daemon
+
+
+exec --no-startup-id picom --config ~/.config/picom/picom.conf
+
+# ============================================================
+#  3. APPLICATION SHORTCUTS
+# ============================================================
+
+# Terminal
+bindsym $mod+Return exec --no-startup-id $terminal
+
+# Browser
+bindsym $mod+w exec --no-startup-id $browser
+
+# File manager
+bindsym $mod+e exec --no-startup-id $filemanager
+
+# Neovim / LazyVim
+bindsym $mod+c exec --no-startup-id $terminal -e nvim
+
+# Application launcher
+bindsym $mod+space exec --no-startup-id dmenu_run
+
+# Lazydocker
+# Start Docker manually before launching
+bindsym $mod+d exec --no-startup-id $terminal -e "sudo lazydocker"
+
+# LazySSH
+bindsym $mod+h exec --no-startup-id $terminal -e lazyssh
+
+
+# ============================================================
+#  4. WINDOW MANAGEMENT
+# ============================================================
+
+# Close focused window
+bindsym $mod+q kill
+
+# Super+Shift+Q intentionally unassigned
+
+# Fullscreen
+bindsym $mod+f fullscreen toggle
+
+# Horizontal and vertical splits
+bindsym $mod+Shift+h split h
+bindsym $mod+Shift+v split v
+
+# Window layouts
+bindsym $mod+Shift+w layout tabbed
+bindsym $mod+s layout stacking
+bindsym $mod+Shift+e layout toggle split
+
+# Toggle floating
+bindsym $mod+Shift+space floating toggle
+
+# Focus between tiling and floating
+# Reassigned from Super+Space
+bindsym $mod+Ctrl+space focus mode_toggle
+
+# Focus parent container
+bindsym $mod+a focus parent
+
+
+# ============================================================
+#  5. WINDOW FOCUS
+# ============================================================
+
+# Vim-style focus (Super+L reserved for lock)
+bindsym $mod+j focus left
+bindsym $mod+k focus down
+bindsym $mod+semicolon focus right
+
+# Arrow key navigation
+bindsym $mod+Left focus left
+bindsym $mod+Down focus down
+bindsym $mod+Up focus up
+bindsym $mod+Right focus right
+
+
+# ============================================================
+#  6. MOVE WINDOWS
+# ============================================================
+
+bindsym $mod+Shift+j move left
+bindsym $mod+Shift+k move down
+bindsym $mod+Shift+l move up
+bindsym $mod+Shift+semicolon move right
+
+bindsym $mod+Shift+Left move left
+bindsym $mod+Shift+Down move down
+bindsym $mod+Shift+Up move up
+bindsym $mod+Shift+Right move right
+
+
+# ============================================================
+#  7. WORKSPACES
+# ============================================================
+
+set $ws1 "1"
+set $ws2 "2"
+set $ws3 "3"
+set $ws4 "4"
+set $ws5 "5"
+set $ws6 "6"
+set $ws7 "7"
+set $ws8 "8"
+set $ws9 "9"
+set $ws10 "10"
+
+# Switch directly to a numbered workspace
+bindsym $mod+1 workspace number $ws1
+bindsym $mod+2 workspace number $ws2
+bindsym $mod+3 workspace number $ws3
+bindsym $mod+4 workspace number $ws4
+bindsym $mod+5 workspace number $ws5
+bindsym $mod+6 workspace number $ws6
+bindsym $mod+7 workspace number $ws7
+bindsym $mod+8 workspace number $ws8
+bindsym $mod+9 workspace number $ws9
+bindsym $mod+0 workspace number $ws10
+
+# Previous / next workspace
+bindsym Ctrl+$mod+Left workspace prev
+bindsym Ctrl+$mod+Right workspace next
+
+# Move windows to numbered workspaces
+bindsym $mod+Shift+1 move container to workspace number $ws1
+bindsym $mod+Shift+2 move container to workspace number $ws2
+bindsym $mod+Shift+3 move container to workspace number $ws3
+bindsym $mod+Shift+4 move container to workspace number $ws4
+bindsym $mod+Shift+5 move container to workspace number $ws5
+bindsym $mod+Shift+6 move container to workspace number $ws6
+bindsym $mod+Shift+7 move container to workspace number $ws7
+bindsym $mod+Shift+8 move container to workspace number $ws8
+bindsym $mod+Shift+9 move container to workspace number $ws9
+bindsym $mod+Shift+0 move container to workspace number $ws10
+
+
+# ============================================================
+#  8. AUDIO
+# ============================================================
+
+# PulseAudio controls
+set $refresh_i3status killall -SIGUSR1 i3status
+
+bindsym XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ +5% && $refresh_i3status
+
+bindsym XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ -5% && $refresh_i3status
+
+bindsym XF86AudioMute exec --no-startup-id pactl set-sink-mute @DEFAULT_SINK@ toggle && $refresh_i3status
+
+bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOURCE@ toggle && $refresh_i3status
+
+
+# ============================================================
+#  9. BRIGHTNESS
+# ============================================================
+
+# Hardware brightness keys already work on this MagicBook.
+# No additional software binding needed.
+
+
+# ============================================================
+#  10. SCREEN LOCK AND POWER
+# ============================================================
+
+# Lock screen
+bindsym $mod+l exec --no-startup-id loginctl lock-session
+
+# Alternative lock shortcut
+bindsym Ctrl+$mod+l exec --no-startup-id loginctl lock-session
+
+# Suspend
+bindsym Ctrl+$mod+Shift+s exec --no-startup-id systemctl suspend
+
+# Configure displays at login
+exec --no-startup-id ~/.local/bin/monitor-setup
+
+# Re-detect displays manually
+bindsym $mod+Shift+m exec --no-startup-id ~/.local/bin/monitor-setup
+
+# ============================================================
+#  11. SCREENSHOTS
+# ============================================================
+
+# Select area and save screenshot
+# Super + P: Select an area
+bindsym $mod+p exec --no-startup-id scrot -s ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png
+
+# Print: Full-screen screenshot
+bindsym Print exec --no-startup-id scrot ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png
+
+# ============================================================
+#  12. COLOR PICKER
+# ============================================================
+
+# Pick color and copy HEX to clipboard
+bindsym $mod+Shift+p exec --no-startup-id sh -c 'grabc 2>/dev/null | xclip -selection clipboard'
+
+
+# ============================================================
+#  13. RESIZE MODE
+# ============================================================
+
+mode "resize" {
+
+    bindsym j resize shrink width 10 px or 10 ppt
+    bindsym k resize grow height 10 px or 10 ppt
+    bindsym l resize shrink height 10 px or 10 ppt
+    bindsym semicolon resize grow width 10 px or 10 ppt
+
+    bindsym Left resize shrink width 10 px or 10 ppt
+    bindsym Down resize grow height 10 px or 10 ppt
+    bindsym Up resize shrink height 10 px or 10 ppt
+    bindsym Right resize grow width 10 px or 10 ppt
+
+    bindsym Return mode "default"
+    bindsym Escape mode "default"
+    bindsym $mod+r mode "default"
+}
+
+bindsym $mod+r mode "resize"
+
+
+# ============================================================
+#  14. CONFIGURATION MANAGEMENT
+# ============================================================
+
+# Reload configuration
+bindsym $mod+Shift+c reload
+
+# Restart i3
+bindsym $mod+Shift+r restart
+
+# Exit i3
+bindsym $mod+Shift+Escape exec "i3-nagbar -t warning -m 'Exit i3 session?' -B 'Yes, exit' 'i3-msg exit'"
+
+
+# ============================================================
+#  15. STATUS BAR
+# ============================================================
+
+bar {
+    status_command i3status -c ~/.config/i3status/config
+    font pango:monospace, FontAwesome 8
+    separator_symbol "|"
+
+    colors {
+        background #000000
+        statusline #ffffff
+        separator #777777
+    }
+}
+
+# ============================================================
+#  END OF CONFIGURATION
+# ============================================================
