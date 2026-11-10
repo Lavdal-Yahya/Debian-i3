@@ -28,7 +28,7 @@ setopt HIST_FCNTL_LOCK
 setopt AUTO_CD
 setopt INTERACTIVE_COMMENTS
 setopt NO_BEEP
-setopt CORRECT_ALL_OFF 2>/dev/null
+unsetopt CORRECT_ALL
 
 # Preferred editor
 export EDITOR=nvim
@@ -39,10 +39,9 @@ export VISUAL=nvim
 # ------------------------------------------------------------
 
 # Additional Zsh completions (must precede compinit)
-fpath=(
-  "$HOME/.local/share/zsh/plugins/zsh-completions/src"
-  $fpath
-)
+if [[ -d "$HOME/.local/share/zsh/plugins/zsh-completions/src" ]]; then
+  fpath=("$HOME/.local/share/zsh/plugins/zsh-completions/src" $fpath)
+fi
 
 autoload -Uz compinit
 compinit
@@ -133,7 +132,9 @@ bindkey '^[[5D' backward-word
 bindkey '^[[5C' forward-word
 
 # Right Arrow accepts suggestion when one is shown
-bindkey '^[[C' autosuggest-accept
+if (( $+functions[autosuggest-accept] || $+widgets[autosuggest-accept] )); then
+  bindkey '^[[C' autosuggest-accept
+fi
 
 # ------------------------------------------------------------
 # 9. ZOXIDE

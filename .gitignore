@@ -33,3 +33,7 @@ id_ed25519
 /packages/apt-manual.txt
 /packages/installed-versions.tsv
 /packages/enabled-units.txt
+
+# Python test/tool caches
+__pycache__/
+*.py[cod]

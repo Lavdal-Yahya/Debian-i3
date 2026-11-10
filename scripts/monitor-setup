@@ -1,13 +1,41 @@
 #!/usr/bin/env bash
-
-set -e
-
-if xrandr --query | grep -q '^HDMI-1 connected'; then
-    xrandr \
-        --output eDP-1 --primary --auto \
-        --output HDMI-1 --mode 2560x1440 --rate 59.95 --above eDP-1
+set -euo pipefail
+# Keep the reviewed MagicBook layout; overrides are optional portability aids.
+internal=${MAGICBOOK_INTERNAL_OUTPUT:-eDP-1}
+external=${MAGICBOOK_EXTERNAL_OUTPUT:-HDMI-1}
+mode=${MAGICBOOK_HDMI_MODE:-2560x1440}
+rate=${MAGICBOOK_HDMI_RATE:-59.95}
+for output in "$internal" "$external"; do
+    [[ "$output" =~ ^[[:alnum:]][[:alnum:]_.:-]*$ ]] || { echo 'Invalid output name' >&2; exit 1; }
+done
+[[ "$internal" != "$external" && "$mode" =~ ^[0-9]+x[0-9]+$ && "$rate" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid display mode/rate/output override' >&2; exit 1; }
+warn() { printf 'monitor-setup: %s\n' "$*" >&2; }
+if ! outputs=$(xrandr --query); then
+    warn 'Display query failed; no outputs changed.'; exit 1
+fi
+connected() { awk -v name="$1" '$1 == name && $2 == "connected" { found=1 } END {exit !found}' <<< "$outputs"; }
+if ! connected "$internal"; then
+    warn "Internal output $internal missing/disconnected; retaining current layout."; exit 1
+fi
+# Enable the laptop first; never turn off an output if this fails.
+if ! xrandr --output "$internal" --primary --auto; then
+    warn 'Could not enable laptop; retaining external outputs.'; exit 1
+fi
+if connected "$external"; then
+    if awk -v name="$external" -v mode="$mode" -v rate="$rate" '
+        /^[^[:space:]]/ { active=($1==name) }
+        active && $1==mode { for(i=2;i<=NF;i++) {gsub(/[+*]/,"",$i); if($i==rate) found=1} }
+        END { exit !found }' <<< "$outputs"; then
+        if ! xrandr --output "$internal" --primary --auto \
+            --output "$external" --mode "$mode" --rate "$rate" --above "$internal"; then
+            warn 'HDMI layout failed; no output was disabled.'; exit 1
+        fi
+    else
+        warn "Unsupported $external mode $mode at $rate; laptop remains enabled, HDMI unchanged."
+    fi
+elif awk -v name="$external" '$1==name {found=1} END {exit !found}' <<< "$outputs"; then
+    # Disconnected known HDMI only; a working laptop was established above.
+    if ! xrandr --output "$external" --off; then warn 'Could not disable disconnected HDMI'; exit 1; fi
 else
-    xrandr \
-        --output HDMI-1 --off \
-        --output eDP-1 --primary --auto
+    warn "Output $external absent; laptop remains enabled."
 fi

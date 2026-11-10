@@ -1,11 +1,22 @@
 #!/bin/sh
 set -eu
 
+case "$HOME" in /*) ;; *) echo 'HOME must be absolute' >&2; exit 1 ;; esac
 state_dir="$HOME/.cache/i3-awake"
 marker="$state_dir/enabled"
-mkdir -p "$state_dir"
-
 action="${1:-toggle}"
+if [ "$#" -gt 1 ]; then
+    printf 'Usage: awake-toggle [on|off|toggle]\n' >&2; exit 1
+fi
+case "$action" in on|off|toggle) ;; *) printf 'Usage: awake-toggle [on|off|toggle]\n' >&2; exit 1 ;; esac
+# Refuse state redirection through existing symlinks, including ancestors.
+component="$state_dir"
+while [ "$component" != / ]; do
+    if [ -L "$component" ]; then printf 'Unsafe state path: %s\n' "$component" >&2; exit 1; fi
+    component=$(dirname -- "$component")
+done
+if [ -L "$marker" ] || { [ -e "$marker" ] && [ ! -f "$marker" ]; }; then printf 'Unsafe state marker\n' >&2; exit 1; fi
+(umask 077; mkdir -p "$state_dir")
 
 if [ "$action" = "toggle" ]; then
     if [ -f "$marker" ]; then
