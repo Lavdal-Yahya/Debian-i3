@@ -26,6 +26,7 @@ for file in \
     configs/picom/picom.conf \
     configs/zsh/zshrc \
     configs/xorg/90-magicbook-touchpad.conf \
+    configs/zram/zramswap \
     scripts/awake-toggle \
     scripts/monitor-setup
 do
@@ -82,6 +83,16 @@ else
 fi
 
 echo
+
+if [[ -f "$ROOT/configs/zram/zramswap" ]] &&
+   grep -Eq '^ALGO=lz4$' "$ROOT/configs/zram/zramswap" &&
+   grep -Eq '^PERCENT=50$' "$ROOT/configs/zram/zramswap" &&
+   grep -Eq '^PRIORITY=100$' "$ROOT/configs/zram/zramswap"; then
+    pass "zram settings preserved"
+else
+    fail "zram configuration missing or unexpected"
+fi
+
 echo "=== Installed applications ==="
 
 for app in \
