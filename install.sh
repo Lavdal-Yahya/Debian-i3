@@ -109,7 +109,7 @@ install_desktop() {
         pipewire-audio pulseaudio-utils pavucontrol \
         picom scrot grabc xclip \
         fonts-font-awesome fonts-dejavu-core \
-        x11-xserver-utils x11-utils xinput xrandr \
+        x11-xserver-utils x11-utils xinput \
         rfkill brightnessctl brightness-udev \
         tlp zram-tools util-linux
 
