@@ -193,4 +193,6 @@ docker-status() {
 # ============================================================
 
 # Prefer user-installed Neovim
-export PATH="$HOME/.local/opt/nvim-linux-x86_64/bin:$PATH"
+if [[ -x "$HOME/.local/opt/nvim-linux-x86_64/bin/nvim" ]]; then
+    export PATH="$HOME/.local/opt/nvim-linux-x86_64/bin:$PATH"
+fi

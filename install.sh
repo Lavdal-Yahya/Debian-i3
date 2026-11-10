@@ -159,29 +159,13 @@ install_desktop() {
 install_shell() {
     install_packages zsh git curl starship fzf zoxide \
         zsh-autosuggestions zsh-syntax-highlighting
+
     copy_file "$ROOT/configs/zsh/zshrc" "$TARGET_HOME/.zshrc"
 
-    local plugins="$TARGET_HOME/.local/share/zsh/plugins"
-    if [[ "$DRY_RUN" == true ]]; then
-        echo 'WOULD ENSURE: fzf-tab and zsh-completions'
-        return
-    fi
-    mkdir -p "$plugins"
-    if [[ ! -d "$plugins/fzf-tab/.git" ]]; then
-        if [[ -e "$plugins/fzf-tab" ]]; then
-            echo 'Existing fzf-tab directory requires manual review.'
-        else
-            git clone --depth 1 https://github.com/Aloxaf/fzf-tab.git "$plugins/fzf-tab"
-        fi
-    fi
-    if [[ ! -d "$plugins/zsh-completions/.git" ]]; then
-        if [[ -e "$plugins/zsh-completions" ]]; then
-            echo 'Existing zsh-completions directory requires manual review.'
-        else
-            git clone --depth 1 https://github.com/zsh-users/zsh-completions.git "$plugins/zsh-completions"
-        fi
-    fi
-    echo 'After testing, change your login shell manually: chsh -s /usr/bin/zsh'
+    echo "APT-managed Zsh setup complete."
+    echo "External Zsh plugins are not installed automatically."
+    echo "To change your login shell manually:"
+    echo "  chsh -s /usr/bin/zsh"
 }
 
 install_development() {
