@@ -55,6 +55,11 @@ copy_live \
     "/etc/X11/xorg.conf.d/90-magicbook-touchpad.conf" \
     "configs/xorg/90-magicbook-touchpad.conf"
 
+# Preserve compressed-swap configuration.
+copy_live \
+    "/etc/default/zramswap" \
+    "configs/zram/zramswap"
+
 # Convert live i3status config into portable form.
 STATUS_SOURCE="$HOME/.config/i3status/config"
 STATUS_DEST="$ROOT/configs/i3status/config"

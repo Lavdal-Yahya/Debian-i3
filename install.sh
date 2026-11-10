@@ -141,6 +141,10 @@ install_desktop() {
         "$ROOT/configs/xorg/90-magicbook-touchpad.conf" \
         /etc/X11/xorg.conf.d/90-magicbook-touchpad.conf
 
+    copy_system_file \
+        "$ROOT/configs/zram/zramswap" \
+        "/etc/default/zramswap"
+
     if [[ "$DRY_RUN" == false ]]; then
         sudo systemctl enable NetworkManager
         sudo systemctl enable lightdm
