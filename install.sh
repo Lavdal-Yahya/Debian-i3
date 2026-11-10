@@ -54,7 +54,7 @@ plan_file() { sources+=("$ROOT/$1"); destinations+=("$2"); modes+=("${3:-644}");
 if [[ "$PROFILE" == desktop || "$PROFILE" == all ]]; then
     packages+=(xorg xserver-xorg-input-libinput i3 i3status i3lock xss-lock lightdm lightdm-gtk-greeter
         xfce4-terminal thunar firefox-esr suckless-tools dex network-manager network-manager-gnome
-        mate-polkit dbus-user-session pipewire-audio pulseaudio-utils pavucontrol picom scrot grabc xclip
+        mate-polkit dbus-user-session pipewire-audio rtkit pulseaudio-utils pavucontrol picom scrot grabc xclip
         fonts-font-awesome fonts-dejavu-core x11-xserver-utils x11-utils xinput rfkill brightnessctl
         brightness-udev tlp zram-tools util-linux procps psmisc neovim)
     plan_file configs/i3/config "$TARGET_HOME/.config/i3/config"

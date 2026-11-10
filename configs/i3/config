@@ -203,8 +203,9 @@ bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOU
 #  9. BRIGHTNESS
 # ============================================================
 
-# Hardware brightness keys already work on this MagicBook.
-# No additional software binding needed.
+# Adjust the internal display in 5% steps, keeping a visible minimum.
+bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl -d intel_backlight set +5%
+bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl -d intel_backlight --min-value=1200 set 5%-
 
 
 # ============================================================
