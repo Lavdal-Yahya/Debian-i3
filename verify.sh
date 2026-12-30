@@ -18,9 +18,8 @@ errors=0
 pass() { printf '[PASS] %s\n' "$*"; }
 fail() { printf '[FAIL] %s\n' "$*" >&2; errors=$((errors + 1)); }
 
-for file in configs/i3/config configs/i3status/config configs/picom/picom.conf \
-    configs/zsh/zshrc configs/xorg/90-magicbook-touchpad.conf configs/zram/zramswap \
-    scripts/awake-toggle scripts/monitor-setup; do
+load_desktop_files "$TOOL_ROOT"
+for file in "${DESKTOP_FILES[@]}" configs/zsh/zshrc configs/xorg/90-magicbook-touchpad.conf configs/zram/zramswap; do
     if (require_file "$ROOT/$file"); then pass "$file exists"; else fail "$file missing or unsafe"; fi
 done
 for file in configs/zsh/zprofile configs/zsh/zshenv configs/starship/starship.toml; do
@@ -33,8 +32,11 @@ for file in "$TOOL_ROOT/"*.sh "$TOOL_ROOT/lib/"*.sh "$TOOL_ROOT/tests/"*.sh; do
     file=${file#"$TOOL_ROOT/"}
     if bash -n "$TOOL_ROOT/$file"; then pass "$file syntax"; else fail "$file syntax"; fi
 done
-if sh -n "$ROOT/scripts/awake-toggle"; then pass 'Keep-awake syntax'; else fail 'Keep-awake syntax'; fi
-if bash -n "$ROOT/scripts/monitor-setup"; then pass 'Monitor syntax'; else fail 'Monitor syntax'; fi
+if /usr/bin/python3 -IB "$TOOL_ROOT/lib/check_desktop.py" "$ROOT"; then
+    pass "Desktop manifest, script syntax and dependencies"
+else
+    fail "Desktop manifest, script syntax or dependencies"
+fi
 if command -v zsh >/dev/null 2>&1; then
     for file in configs/zsh/zshrc configs/zsh/zprofile configs/zsh/zshenv; do
         [[ -f "$ROOT/$file" ]] || continue
@@ -69,7 +71,7 @@ for setting in ALGO=lz4 PERCENT=50 PRIORITY=100; do
     if grep -Fx "$setting" "$ROOT/configs/zram/zramswap" >/dev/null; then pass "$setting"; else fail "$setting missing"; fi
 done
 if /usr/bin/python3 -B "$TOOL_ROOT/lib/scan.py" "$ROOT"; then pass 'Secret/path scan'; else fail 'Secret/path scan'; fi
-for file in "$TOOL_ROOT/lib/"*.py "$TOOL_ROOT/tests/"*.py; do
+for file in "$TOOL_ROOT/lib/"*.py "$TOOL_ROOT/tests/"*.py "$TOOL_ROOT/tools/"*.py; do
     [[ -f "$file" ]] || continue
     if /usr/bin/python3 -B -c 'import ast,sys; ast.parse(open(sys.argv[1]).read(), filename=sys.argv[1])' "$file"; then
         pass "${file#"$TOOL_ROOT/"} Python syntax"

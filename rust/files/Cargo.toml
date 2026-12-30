@@ -1,0 +1,23 @@
+[package]
+name = "magicbook-files"
+version = "0.3.0"
+edition = "2021"
+rust-version = "1.85"
+publish = false
+
+[dependencies]
+gtk = { package = "gtk4", version = "0.9", features = ["v4_12"] }
+libc = "0.2"
+image = { version = "=0.25.8", default-features = false, features = ["png", "jpeg"] }
+
+[profile.dev]
+debug = 0
+
+[profile.release]
+opt-level = "s"
+strip = true
+
+# Keep rustc's memory use manageable on the 8 GiB laptop.
+[profile.release.package.gtk4]
+opt-level = 0
+codegen-units = 64

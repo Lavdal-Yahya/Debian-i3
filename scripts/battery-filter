@@ -1,0 +1,13 @@
+#!/bin/sh
+# Only one filter stays resident. The original Python program is the fallback.
+native="$HOME/.local/libexec/magicbook/i3-battery-icons"
+if [ -x "$native" ] && [ -f "$native" ] &&
+   { [ ! -L "$native" ] || [ "$(readlink -f -- "$native")" = /usr/libexec/magicbook/i3-battery-icons ]; }; then
+    exec "$native"
+fi
+fallback="$HOME/.local/bin/i3-battery-icons"
+if [ -f "$fallback" ] && [ -x "$fallback" ] && [ ! -L "$fallback" ]; then
+    exec "$fallback"
+fi
+# Preserve the rest of the bar when both adapters are unavailable.
+exec /usr/bin/cat

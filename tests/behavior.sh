@@ -72,58 +72,17 @@ bash "$recovery"
 echo 'PASS: injected partial failure exposes recovery and restores originals'
 
 # Controlled X11 commands: no real display, state, audio or services accessed.
-cat > "$FIXTURE/bin/xrandr" <<'SH'
-#!/bin/sh
-if [ "$1" = --query ]; then
-    [ "${QUERY_FAIL:-0}" = 0 ] || exit 1
-    cat "$DISPLAY_FIXTURE"
-else
-    printf '%s\n' "$*" >> "$DISPLAY_CALLS"
-    [ "${SWITCH_FAIL:-0}" = 0 ] || exit 1
-fi
-SH
-chmod +x "$FIXTURE/bin/xrandr"
-export DISPLAY_FIXTURE="$FIXTURE/displays" DISPLAY_CALLS="$FIXTURE/display-calls"
-monitor() { PATH="$FIXTURE/bin:$PATH" bash "$ROOT/scripts/monitor-setup" > "$FIXTURE/monitor.log" 2>&1; }
-printf 'eDP-1 connected primary\n   1920x1080 60.00*\nHDMI-1 connected\n   2560x1440 59.95+\n' > "$DISPLAY_FIXTURE"
-monitor
-grep -q -- '--above eDP-1' "$DISPLAY_CALLS"
-: > "$DISPLAY_CALLS"
-printf 'eDP-1 connected primary\nHDMI-1 disconnected\n' > "$DISPLAY_FIXTURE"
-monitor
-grep -q -- '--output HDMI-1 --off' "$DISPLAY_CALLS"
-: > "$DISPLAY_CALLS"
-printf 'eDP-1 connected primary\nHDMI-1 connected\n   1920x1080 60.00*\n' > "$DISPLAY_FIXTURE"
-monitor
-! grep -q -- '--off' "$DISPLAY_CALLS"
-grep -q Unsupported "$FIXTURE/monitor.log"
-: > "$DISPLAY_CALLS"
-printf 'eDP-1 connected primary\n' > "$DISPLAY_FIXTURE"
-monitor
-! grep -q -- '--off' "$DISPLAY_CALLS"
-: > "$DISPLAY_CALLS"
-printf 'HDMI-1 connected primary\n' > "$DISPLAY_FIXTURE"
-reject monitor
-[[ ! -s "$DISPLAY_CALLS" ]]
-printf 'eDP-1 connected primary\nHDMI-1 connected\n   2560x1440 59.95+\n' > "$DISPLAY_FIXTURE"
-export QUERY_FAIL=1
-reject monitor
-[[ ! -s "$DISPLAY_CALLS" ]]
-unset QUERY_FAIL
-export SWITCH_FAIL=1
-reject monitor
-! grep -q -- '--off' "$DISPLAY_CALLS"
-unset SWITCH_FAIL
-echo 'PASS: display connected/disconnected, unsupported/missing modes/outputs and failures'
+/usr/bin/python3 -IB "$ROOT/tests/display.py"
 
 cat > "$FIXTURE/bin/xset" <<'SH'
 #!/bin/sh
 printf '%s\n' "$*" >> "$XSET_CALLS"
+if [ "$*" = q ]; then printf "timeout: 600 cycle: 600\nStandby: 0 Suspend: 0 Off: 600\nDPMS is Enabled\n"; fi
 [ "${XSET_FAIL:-0}" = 0 ] || exit 1
 SH
 cat > "$FIXTURE/bin/pkill" <<'SH'
 #!/bin/sh
-exit 0
+printf '%s\n' "$*" >> "$XSET_CALLS.refresh"
 SH
 chmod +x "$FIXTURE/bin/xset" "$FIXTURE/bin/pkill"
 export XSET_CALLS="$FIXTURE/xset-calls"
@@ -138,6 +97,14 @@ grep -q '^dpms 0 0 600$' "$XSET_CALLS"
 awake toggle
 [[ -f "$HOME/.cache/i3-awake/enabled" ]]
 awake off
+grep -q '^-USR1 .* -x i3status$' "$XSET_CALLS.refresh"
+awake on
+: > "$XSET_CALLS.refresh"
+: > "$XSET_CALLS"
+awake login
+[[ ! -e "$HOME/.cache/i3-awake/enabled" && ! -s "$XSET_CALLS.refresh" ]]
+grep -qx 's 600' "$XSET_CALLS"
+grep -qx 'dpms 0 0 600' "$XSET_CALLS"
 export XSET_FAIL=1
 reject awake on
 [[ ! -e "$HOME/.cache/i3-awake/enabled" ]]
@@ -148,7 +115,9 @@ echo 'PASS: keep-awake transitions, ten-minute timeout, invalid args, X failures
 
 # Startup only in a disposable home. No optional plugin directories exist.
 PATH=/usr/bin:/bin zsh -d -f -i -c 'source "$1"; [[ $EDITOR == nvim ]]; (( ! $+functions[_fzf_tab_main] )); [[ "$(command -v nvim)" == /usr/bin/nvim ]]' _ "$ROOT/configs/zsh/zshrc" > "$FIXTURE/zsh.log" 2>&1
-! grep -Ei 'command not found|no such file|bad option' "$FIXTURE/zsh.log"
+if grep -Ei 'command not found|no such file|bad option' "$FIXTURE/zsh.log"; then
+    fail 'Zsh reported a startup error'
+fi
 mkdir -p "$HOME/.local/opt/nvim-linux-x86_64/bin"
 printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/opt/nvim-linux-x86_64/bin/nvim"
 chmod +x "$HOME/.local/opt/nvim-linux-x86_64/bin/nvim"

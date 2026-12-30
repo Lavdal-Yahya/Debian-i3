@@ -11,20 +11,25 @@ ASSIGN = re.compile(r'''(?ix)^\s*(?:export\s+)?[A-Z0-9_]*(?:TOKEN|SECRET|PASSWOR
 FORBIDDEN = re.compile(r'(^|/)(?:snapshots|local-backups|\.ssh|\.gnupg|\.cache|\.mozilla|\.config/chromium)(/|$)|(^|/)(?:\.env(?:\..*)?|id_rsa|id_ed25519|.*_history)$|(?:^|/)(?:[^/]*(?:credentials|token)[^/]*|[^/]*\.(?:pem|key))$|^packages/(?:apt-manual\.txt|installed-versions\.tsv|enabled-units\.txt)$')
 
 
-def scan(root):
+def scan(root, *, exported=False):
     errors = []
     files = []
     for folder in ('configs', 'scripts'):
         files.extend(p for p in (root / folder).rglob('*') if p.is_file() and not p.name.endswith('.bak'))
     tracked_names = []
-    if (root / '.git').exists():
+    if exported:
+        for path in root.rglob('*'):
+            if path.is_symlink() or not path.is_dir():
+                tracked_names.append(path.relative_to(root).as_posix())
+                files.append(path)
+    elif (root / '.git').exists():
         tracked = subprocess.run(['git', '-C', str(root), 'ls-files', '-z', '--cached', '--others', '--exclude-standard'],
                                  capture_output=True, check=True)
         tracked_names = [name for name in tracked.stdout.decode().split('\0') if name]
         files.extend(root / name for name in tracked_names if (root / name).is_file())
     for path in sorted(set(files)):
-        if path.is_symlink():
-            errors.append(f'{path.relative_to(root)}: symlink refused')
+        if path.is_symlink() or not path.is_file():
+            errors.append(f'{path.relative_to(root)}: symlink or irregular file refused')
             continue
         for number, line in enumerate(path.read_text(errors='replace').splitlines(), 1):
             assignment = ASSIGN.search(line)

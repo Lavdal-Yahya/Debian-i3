@@ -54,14 +54,15 @@ plan_file() { sources+=("$ROOT/$1"); destinations+=("$2"); modes+=("${3:-644}");
 if [[ "$PROFILE" == desktop || "$PROFILE" == all ]]; then
     packages+=(xorg xserver-xorg-input-libinput i3 i3status i3lock xss-lock lightdm lightdm-gtk-greeter
         xfce4-terminal thunar firefox-esr suckless-tools dex network-manager network-manager-gnome
-        mate-polkit dbus-user-session pipewire-audio rtkit pulseaudio-utils pavucontrol picom scrot grabc xclip
+        dunst mate-polkit dbus-user-session pipewire-audio rtkit pulseaudio-utils pavucontrol picom scrot grabc xclip
         fonts-font-awesome fonts-dejavu-core x11-xserver-utils x11-utils xinput rfkill brightnessctl
         brightness-udev tlp zram-tools util-linux procps psmisc neovim)
-    plan_file configs/i3/config "$TARGET_HOME/.config/i3/config"
-    plan_file configs/picom/picom.conf "$TARGET_HOME/.config/picom/picom.conf"
-    plan_file scripts/awake-toggle "$TARGET_HOME/.local/bin/awake-toggle" 755
-    plan_file scripts/monitor-setup "$TARGET_HOME/.local/bin/monitor-setup" 755
-    plan_file configs/i3status/config "$TARGET_HOME/.config/i3status/config"
+    load_desktop_files "$ROOT"
+    for file in "${DESKTOP_FILES[@]}"; do
+        mode=644
+        [[ "$file" == scripts/* ]] && mode=755
+        plan_file "$file" "$TARGET_HOME/$(desktop_path "$file")" "$mode"
+    done
     plan_file configs/xorg/90-magicbook-touchpad.conf /etc/X11/xorg.conf.d/90-magicbook-touchpad.conf 644 system
     plan_file configs/zram/zramswap /etc/default/zramswap 644 system
     safe_path "$TARGET_HOME/Pictures/Screenshots"

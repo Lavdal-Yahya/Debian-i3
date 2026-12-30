@@ -1,0 +1,12 @@
+#!/bin/sh
+# Ensure the launcher uses the shared theme even with a minimal session PATH.
+set -eu
+case "$HOME" in /*) ;; *) echo 'HOME must be absolute' >&2; exit 1 ;; esac
+wrapper="$HOME/.local/bin/dmenu"
+if [ ! -f "$wrapper" ] || [ ! -x "$wrapper" ] || [ -L "$wrapper" ]; then
+    echo 'Expected a local executable Dmenu wrapper' >&2
+    exit 1
+fi
+PATH="$HOME/.local/bin:${PATH:-/usr/bin:/bin}"
+export PATH
+exec /usr/bin/dmenu_run "$@"

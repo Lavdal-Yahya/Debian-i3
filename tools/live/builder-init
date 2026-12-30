@@ -1,0 +1,47 @@
+#!/bin/busybox sh
+export PATH=/bin:/sbin
+/bin/busybox --install -s /bin
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+grep -qw 'magicbook.builder=1' /proc/cmdline || exit 70
+build() {
+    set -ex
+    for m in /mods/*; do insmod "$m"; done
+    sleep 1
+    mount -t ext4 /dev/vda /mnt
+    cd /mnt
+    test -f base.tar
+    mkdir -p target
+    if [ ! -f stage1 ]; then
+        tar -xpf base.tar -C target
+        mount --bind /dev target/dev
+        chroot target /debootstrap/debootstrap --second-stage
+        touch stage1
+    else
+        mount --bind /dev target/dev
+    fi
+    mkdir -p target/build target/proc target/sys target/run target/dev/pts
+    mount -t proc proc target/proc
+    mount -t sysfs sysfs target/sys
+    mount -t devpts devpts target/dev/pts
+    mount -t tmpfs tmpfs target/run
+    mount --bind /mnt target/build
+    cp /guest.sh guest.sh
+    chroot target /bin/bash /build/guest.sh
+    umount target/dev/pts
+    umount target/dev
+    umount target/proc
+    umount target/sys
+    umount target/run
+    chroot target /usr/bin/mksquashfs / /build/filesystem.squashfs -noappend -no-progress -processors 2 -comp zstd -Xcompression-level 8 -e build
+    umount target/build
+    cd /
+    sync
+    umount /mnt
+    echo MB_READY
+}
+(build)
+echo "MB_EXIT=$?"
+sync
+poweroff -f

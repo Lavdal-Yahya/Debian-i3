@@ -1,0 +1,76 @@
+#!/usr/bin/python3
+"""Fallback for the native i3status filter. Keep unknown frames intact."""
+import json
+import re
+import sys
+
+LIMIT = 1024 * 1024
+GLYPHS = "\uf244\uf243\uf242\uf241\uf240"
+BATTERY = re.compile("[\uf240-\uf244]")
+CHARGE = "\uf0e7"
+PERCENT = re.compile(r"(?<![-0-9.,])([0-9]+)(?:[.,]([0-9]+))?\s*%")
+
+
+def adapt(block):
+    if not isinstance(block, dict) or block.get("name") != "battery":
+        return False
+    text = block.get("full_text")
+    if not isinstance(text, str):
+        return False
+    for match in PERCENT.finditer(text):
+        digits = match[1].lstrip("0") or "0"
+        if len(digits) > 3:
+            continue
+        value = int(digits)
+        if value > 100 or (value == 100 and (match[2] or "").strip("0")):
+            continue
+        glyph = GLYPHS[sum(value >= n for n in (15, 35, 60, 85))]
+        if BATTERY.search(text):
+            block["full_text"] = BATTERY.sub(glyph, text)
+        elif CHARGE in text:
+            block["full_text"] = text.replace(CHARGE, CHARGE + " " + glyph, 1)
+        else:
+            return False
+        return True
+    return False
+
+
+def frame(line):
+    data = line.lstrip()
+    body = data.removeprefix(b",").lstrip()
+    if not body.startswith(b"["):
+        return line
+    try:
+        blocks = json.loads(body.decode("utf-8"))
+        changed = False
+        for block in blocks:
+            changed |= adapt(block)
+        if changed:
+            end = b"\r\n" if line.endswith(b"\r\n") else b"\n" if line.endswith(b"\n") else b""
+            return (line[:len(line)-len(body)] +
+                    json.dumps(blocks, ensure_ascii=False, allow_nan=False,
+                               separators=(",", ":")).encode() + end)
+    except (ValueError, RecursionError):
+        pass
+    return line
+
+
+def main():
+    stream, output = sys.stdin.buffer, sys.stdout.buffer
+    continuation = False
+    while line := stream.readline(LIMIT + 1):
+        if continuation or len(line) > LIMIT:
+            output.write(line)
+            continuation = not line.endswith(b"\n")
+        else:
+            output.write(frame(line))
+        output.flush()
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        # Do not try to flush a closed i3bar pipe again during shutdown.
+        import os
+        os._exit(0)

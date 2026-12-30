@@ -1,0 +1,38 @@
+#!/bin/sh
+# Only a literal choice can dispatch a command. Every session-ending action
+# needs a second choice with Cancel first.
+set -eu
+[ "$#" -eq 0 ] || exit 2
+case "$HOME" in /*) ;; *) echo 'HOME must be absolute' >&2; exit 1 ;; esac
+wrapper="$HOME/.local/bin/dmenu"
+if [ ! -f "$wrapper" ] || [ ! -x "$wrapper" ] || [ -L "$wrapper" ]; then
+    echo 'Expected a local executable Dmenu wrapper' >&2
+    exit 1
+fi
+menu() {
+    choice=$("$wrapper" -i -l "$2" -p "$1") || {
+        status=$?
+        if [ "$status" = 1 ]; then return 0; fi
+        return "$status"
+    }
+    printf '%s\n' "$choice"
+}
+action=$(printf 'Lock\nSuspend\nLog out\nReboot\nShut down\nCancel\n' | menu Power 6)
+case "$action" in
+    Lock) set -- i3lock ;;
+    Suspend) set -- timeout -k 1 10 systemctl --no-block suspend ;;
+    'Log out'|Reboot|'Shut down')
+        answer=$(printf 'Cancel\nConfirm\n' | menu "$action (closes apps)?" 2)
+        [ "$answer" = Confirm ] || exit 0
+        case "$action" in
+            'Log out') set -- timeout -k 1 5 i3-msg exit ;;
+            Reboot) set -- timeout -k 1 10 systemctl --no-block reboot ;;
+            'Shut down') set -- timeout -k 1 10 systemctl --no-block poweroff ;;
+        esac ;;
+    *) exit 0 ;;
+esac
+if ! "$@"; then
+    echo "Power request failed: $action" >&2
+    printf 'Close\n' | menu "$action failed  /  Check session permissions" 1 >/dev/null
+    exit 1
+fi

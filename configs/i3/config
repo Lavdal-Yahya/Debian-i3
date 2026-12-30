@@ -12,7 +12,7 @@
 
 set $mod Mod4
 
-font pango:monospace 8
+font pango:Terminess Nerd Font Mono 10
 
 # Preferred applications
 set $terminal xfce4-terminal
@@ -29,50 +29,50 @@ tiling_drag modifier titlebar
 #  2. STARTUP APPLICATIONS
 # ============================================================
 
-# XDG autostart applications
+# Debian ships XDG autostart entries for Picom and nm-applet. Start each once.
 exec --no-startup-id dex --autostart --environment i3
 
 # Lock screen before suspend
 exec --no-startup-id xss-lock --transfer-sleep-lock -- i3lock --nofork
 
-# NetworkManager tray
-exec --no-startup-id nm-applet
-
-# Start each login with the normal 10-minute timeout
-exec --no-startup-id ~/.local/bin/awake-toggle off
-
-# Toggle keeping the screen on
-bindsym $mod+Escape exec --no-startup-id ~/.local/bin/awake-toggle
-
-# No compositor or wallpaper daemon
-
-
-exec --no-startup-id picom --config ~/.config/picom/picom.conf
+# Set the ten-minute timeout without signalling a still-starting i3status.
+exec --no-startup-id ~/.local/bin/awake-toggle login
 
 # ============================================================
 #  3. APPLICATION SHORTCUTS
 # ============================================================
 
-# Terminal
+# Key: Show keybindings
+bindsym $mod+k exec --no-startup-id ~/.local/bin/keybindings
+
+# Key: Open terminal (Xfce)
 bindsym $mod+Return exec --no-startup-id $terminal
 
-# Browser
+# Key: Open browser (Firefox)
 bindsym $mod+w exec --no-startup-id $browser
 
-# File manager
+# Key: Open file manager (Thunar)
 bindsym $mod+e exec --no-startup-id $filemanager
 
-# Neovim / LazyVim
-bindsym $mod+c exec --no-startup-id $terminal -e nvim
+# Key: Open Visual Studio Code (VS Code)
+bindsym $mod+c exec --no-startup-id ~/.local/bin/desktop-launch code
 
-# Application launcher
-bindsym $mod+space exec --no-startup-id dmenu_run
+# Key: MagicBook Control Center
+bindsym $mod+m exec --no-startup-id ~/.local/bin/desktop-launch center
 
-# Lazydocker
-# Start Docker manually before launching
+# Key: Choose desktop theme
+bindsym $mod+t exec --no-startup-id ~/.local/bin/desktop-launch themes
+
+# Key: MagicBook Files (experimental)
+bindsym $mod+Ctrl+e exec --no-startup-id ~/.local/bin/desktop-launch files
+
+# Key: Application launcher (Dmenu)
+bindsym $mod+space exec --no-startup-id ~/.local/bin/dmenu_run
+
+# Key: Open Lazydocker (start Docker first)
 bindsym $mod+d exec --no-startup-id $terminal -e "sudo lazydocker"
 
-# LazySSH
+# Key: Open LazySSH
 bindsym $mod+h exec --no-startup-id $terminal -e lazyssh
 
 
@@ -80,31 +80,33 @@ bindsym $mod+h exec --no-startup-id $terminal -e lazyssh
 #  4. WINDOW MANAGEMENT
 # ============================================================
 
-# Close focused window
+# Key: Close focused window
 bindsym $mod+q kill
 
 # Super+Shift+Q intentionally unassigned
 
-# Fullscreen
+# Key: Toggle fullscreen
 bindsym $mod+f fullscreen toggle
 
-# Horizontal and vertical splits
+# Key: Split horizontally
 bindsym $mod+Shift+h split h
+# Key: Split vertically
 bindsym $mod+Shift+v split v
 
-# Window layouts
+# Key: Tabbed layout
 bindsym $mod+Shift+w layout tabbed
+# Key: Stacked layout
 bindsym $mod+s layout stacking
+# Key: Toggle split layout
 bindsym $mod+Shift+e layout toggle split
 
-# Toggle floating
+# Key: Toggle floating window
 bindsym $mod+Shift+space floating toggle
 
-# Focus between tiling and floating
-# Reassigned from Super+Space
+# Key: Switch focus between floating and tiled windows
 bindsym $mod+Ctrl+space focus mode_toggle
 
-# Focus parent container
+# Key: Focus parent container
 bindsym $mod+a focus parent
 
 
@@ -112,9 +114,8 @@ bindsym $mod+a focus parent
 #  5. WINDOW FOCUS
 # ============================================================
 
-# Vim-style focus (Super+L reserved for lock)
+# Super+K opens keybindings. Use Super+Down to focus below.
 bindsym $mod+j focus left
-bindsym $mod+k focus down
 bindsym $mod+semicolon focus right
 
 # Arrow key navigation
@@ -166,8 +167,9 @@ bindsym $mod+8 workspace number $ws8
 bindsym $mod+9 workspace number $ws9
 bindsym $mod+0 workspace number $ws10
 
-# Previous / next workspace
+# Key: Previous workspace
 bindsym Ctrl+$mod+Left workspace prev
+# Key: Next workspace
 bindsym Ctrl+$mod+Right workspace next
 
 # Move windows to numbered workspaces
@@ -188,14 +190,18 @@ bindsym $mod+Shift+0 move container to workspace number $ws10
 # ============================================================
 
 # PulseAudio controls
-set $refresh_i3status killall -SIGUSR1 i3status
+set $refresh_i3status pkill -USR1 --require-handler -u "$(id -u)" -x i3status
 
+# Key: Raise volume 5%
 bindsym XF86AudioRaiseVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ +5% && $refresh_i3status
 
+# Key: Lower volume 5%
 bindsym XF86AudioLowerVolume exec --no-startup-id pactl set-sink-volume @DEFAULT_SINK@ -5% && $refresh_i3status
 
+# Key: Toggle speaker mute
 bindsym XF86AudioMute exec --no-startup-id pactl set-sink-mute @DEFAULT_SINK@ toggle && $refresh_i3status
 
+# Key: Toggle microphone mute
 bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOURCE@ toggle && $refresh_i3status
 
 
@@ -203,47 +209,53 @@ bindsym XF86AudioMicMute exec --no-startup-id pactl set-source-mute @DEFAULT_SOU
 #  9. BRIGHTNESS
 # ============================================================
 
-# Adjust the internal display in 5% steps, keeping a visible minimum.
-bindsym XF86MonBrightnessUp exec --no-startup-id brightnessctl -d intel_backlight set +5%
-bindsym XF86MonBrightnessDown exec --no-startup-id brightnessctl -d intel_backlight --min-value=1200 set 5%-
+# Key: Increase brightness 5%
+bindsym XF86MonBrightnessUp exec --no-startup-id ~/.local/bin/desktop-launch brighter
+# Key: Decrease brightness 5%
+bindsym XF86MonBrightnessDown exec --no-startup-id ~/.local/bin/desktop-launch dimmer
 
 
 # ============================================================
 #  10. SCREEN LOCK AND POWER
 # ============================================================
 
-# Lock screen
+# Key: Caffeinate (toggle keep awake)
+bindsym $mod+Delete exec --no-startup-id ~/.local/bin/awake-toggle
+
+# Key: Power menu
+bindsym $mod+Escape exec --no-startup-id ~/.local/bin/power-menu
+
+# Key: Lock screen
 bindsym $mod+l exec --no-startup-id loginctl lock-session
 
-# Alternative lock shortcut
+# Key: Lock screen
 bindsym Ctrl+$mod+l exec --no-startup-id loginctl lock-session
 
-# Suspend
+# Key: Suspend laptop
 bindsym Ctrl+$mod+Shift+s exec --no-startup-id systemctl suspend
 
 # Configure displays at login
 exec --no-startup-id ~/.local/bin/monitor-setup
 
-# Re-detect displays manually
+# Key: Detect displays and apply layout
 bindsym $mod+Shift+m exec --no-startup-id ~/.local/bin/monitor-setup
 
 # ============================================================
 #  11. SCREENSHOTS
 # ============================================================
 
-# Select area and save screenshot
-# Super + P: Select an area
-bindsym $mod+p exec --no-startup-id scrot -s ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png
+# Key: Copy area screenshot
+bindsym --release $mod+p exec --no-startup-id ~/.local/bin/screenshot-copy area
 
-# Print: Full-screen screenshot
-bindsym Print exec --no-startup-id scrot ~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png
+# Key: Copy full screenshot
+bindsym --release Print exec --no-startup-id ~/.local/bin/screenshot-copy full
 
 # ============================================================
 #  12. COLOR PICKER
 # ============================================================
 
-# Pick color and copy HEX to clipboard
-bindsym $mod+Shift+p exec --no-startup-id sh -c 'grabc 2>/dev/null | xclip -selection clipboard'
+# Key: Pick color and copy HEX
+bindsym --release $mod+Shift+p exec --no-startup-id ~/.local/bin/color-picker-copy
 
 
 # ============================================================
@@ -267,6 +279,7 @@ mode "resize" {
     bindsym $mod+r mode "default"
 }
 
+# Key: Enter resize mode
 bindsym $mod+r mode "resize"
 
 
@@ -274,13 +287,13 @@ bindsym $mod+r mode "resize"
 #  14. CONFIGURATION MANAGEMENT
 # ============================================================
 
-# Reload configuration
+# Key: Reload i3 configuration
 bindsym $mod+Shift+c reload
 
-# Restart i3
+# Key: Restart i3
 bindsym $mod+Shift+r restart
 
-# Exit i3
+# Key: Exit i3 session (confirm)
 bindsym $mod+Shift+Escape exec "i3-nagbar -t warning -m 'Exit i3 session?' -B 'Yes, exit' 'i3-msg exit'"
 
 
@@ -289,14 +302,19 @@ bindsym $mod+Shift+Escape exec "i3-nagbar -t warning -m 'Exit i3 session?' -B 'Y
 # ============================================================
 
 bar {
-    status_command i3status -c ~/.config/i3status/config
-    font pango:monospace, FontAwesome 8
+    status_command i3status -c ~/.config/i3status/config | ~/.local/bin/battery-filter
+    font pango:Terminess Nerd Font Mono, FontAwesome 10
     separator_symbol "|"
 
     colors {
-        background #000000
-        statusline #ffffff
-        separator #777777
+        background #191714
+        statusline #c8b58f
+        separator #6e6250
+        focused_workspace #b5a07a #b5a07a #191714
+        active_workspace #6e6250 #2c2821 #c8b58f
+        inactive_workspace #191714 #191714 #a1967e
+        urgent_workspace #ff6666 #6b2920 #fff0d0
+        binding_mode #b5a07a #b5a07a #191714
     }
 }
 
@@ -304,3 +322,11 @@ bar {
 #  END OF CONFIGURATION
 # ============================================================
 
+
+# Amber window decorations: border background text indicator child_border
+client.focused          #b5a07a #b5a07a #191714 #d8c9ab #b5a07a
+client.focused_inactive #6e6250 #2c2821 #c8b58f #6e6250 #6e6250
+client.unfocused        #3c362d #191714 #a1967e #3c362d #3c362d
+client.urgent           #ff6666 #6b2920 #fff0d0 #ff6666 #ff6666
+client.placeholder      #3c362d #191714 #a1967e #3c362d #3c362d
+client.background       #191714

@@ -1,0 +1,78 @@
+#!/bin/bash
+# Executed inside the new filesystem, exclusively by the offline builder VM.
+set -euo pipefail
+[[ $EUID == 0 && -f /build/base.tar ]] && grep -qw magicbook.builder=1 /proc/cmdline || exit 70
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C PATH=/usr/sbin:/usr/bin:/sbin:/bin
+printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
+chmod 755 /usr/sbin/policy-rc.d
+printf 'magicbook\n' >/etc/hostname
+printf '127.0.0.1 localhost\n127.0.1.1 magicbook\n::1 localhost ip6-localhost\n' >/etc/hosts
+cp /build/sources.list /etc/apt/sources.list
+cp /build/lists/* /var/lib/apt/lists/
+cp /build/debs/* /var/cache/apt/archives/
+mkdir -p /etc/initramfs-tools/conf.d
+echo 'COMPRESS=zstd' >/etc/initramfs-tools/conf.d/live-compression
+echo 'RESUME=none' >/etc/initramfs-tools/conf.d/resume
+mapfile -t packages < /build/packages
+apt-get -y --no-download --no-install-recommends install "${packages[@]}"
+# Upgrade packages already present in the stable bootstrap to security candidates.
+apt-get -y --no-download --no-remove upgrade
+packages_local=(magicbook-core magicbook-files)
+debs=(/build/magicbook-*.deb)
+if [[ -f /build/previous.deb ]]; then
+    dpkg -i /build/previous.deb
+    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' magicbook-core)" lt "$(dpkg-deb -f /build/magicbook-core.deb Version)"
+fi
+dpkg -i "${debs[@]}"
+dpkg --purge "${packages_local[@]}"
+test ! -e /usr/bin/magicbook && test ! -e /usr/libexec/magicbook/i3-battery-icons || exit 1
+test ! -e /usr/bin/magicbook-files
+test ! -e /usr/share/applications/local.magicbook.Files.desktop
+dpkg -i "${debs[@]}"
+apt-get check
+dpkg --audit > /build/dpkg-audit
+test ! -s /build/dpkg-audit
+dpkg --verify "${packages_local[@]}" > /build/dpkg-verify
+test ! -s /build/dpkg-verify
+echo MB_PACKAGES_VERIFIED
+rm -f /usr/sbin/policy-rc.d
+install -Dm644 /build/90-magicbook-touchpad.conf /etc/X11/xorg.conf.d/90-magicbook-touchpad.conf
+install -m644 /build/zramswap /etc/default/zramswap
+if ! id live >/dev/null 2>&1; then useradd -m -s /bin/bash -G audio,video,plugdev live; fi
+echo 'live:live' | chpasswd
+passwd -l root
+cp -a /build/profile/. /home/live/
+mkdir -p /home/live/.local/libexec/magicbook /home/live/Pictures/Screenshots
+ln -sfn /usr/bin/magicbook /home/live/.local/bin/magicbook
+ln -sfn /usr/libexec/magicbook/i3-battery-icons /home/live/.local/libexec/magicbook/i3-battery-icons
+chown -hR live:live /home/live
+chmod 700 /home/live
+install -d /etc/lightdm/lightdm.conf.d
+cat >/etc/lightdm/lightdm.conf.d/80-magicbook.conf <<'LIGHTDM'
+[Seat:*]
+autologin-user=live
+autologin-user-timeout=0
+autologin-session=i3
+user-session=i3
+allow-guest=false
+LIGHTDM
+systemctl enable lightdm NetworkManager zramswap.service tlp.service
+systemctl set-default graphical.target
+runuser -u live -- /usr/bin/i3 -C -c /home/live/.config/i3/config
+runuser -u live -- /usr/bin/magicbook drift
+runuser -u live -- /usr/bin/magicbook check
+runuser -u live -- /usr/bin/magicbook theme list
+install -Dm755 /build/live-bottom /etc/initramfs-tools/scripts/init-bottom/magicbook-live
+install -Dm755 /build/live-shutdown /usr/lib/magicbook/live-shutdown
+update-initramfs -u -k all
+dpkg-query -W -f='${binary:Package}\t${Version}\n' > /build/packages.tsv
+cp /boot/vmlinuz-* /build/vmlinuz
+cp /boot/initrd.img-* /build/initrd.img
+apt-get clean
+rm -rf /var/lib/apt/lists/* /var/lib/systemd/random-seed /var/lib/dbus/machine-id /var/cache/debconf/*-old
+: >/etc/machine-id
+ln -s /etc/machine-id /var/lib/dbus/machine-id
+rm -f /root/.bash_history /etc/resolv.conf
+ln -s /run/NetworkManager/resolv.conf /etc/resolv.conf
+find /var/log -type f -exec truncate -s 0 {} +
+echo MB_CONFIGURED

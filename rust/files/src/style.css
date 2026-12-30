@@ -1,0 +1,56 @@
+@define-color bg __BG__;
+@define-color ink __INK__;
+@define-color accent __ACCENT__;
+@define-color muted mix(@bg, @ink, 0.76);
+@define-color card mix(@bg, @ink, 0.047);
+@define-color edge mix(@bg, @ink, 0.17);
+@define-color hilite mix(@bg, @accent, 0.21);
+
+window.files, .files .canvas, .files columnview, .files listview,
+.files scrolledwindow, .files .preview { background: @bg; color: @ink; }
+.files { font-family: "Cantarell", "DejaVu Sans", sans-serif; font-size: 14px; }
+.files .toolbar { background: @card; border-bottom: 1px solid @edge; padding: 9px 11px; }
+.files button { color: @ink; background: transparent; min-height: 30px; min-width: 28px; padding: 2px 5px; border: none; border-radius: 7px; box-shadow: none; text-shadow: none; }
+.files button:hover { background: alpha(@ink, 0.09); }
+.files button:checked, .files button.current { background: @hilite; color: @accent; }
+.files button:disabled { color: alpha(@ink, 0.36); }
+.files button:focus-visible, .files row:focus-visible { outline: 1px solid @accent; outline-offset: -2px; }
+.files .sidebar { background: @card; border-right: 1px solid @edge; padding: 14px 11px 10px; }
+.files .sidebar button { padding: 4px 10px; }
+.files .sidebar .section { font-weight: 700; font-size: 12px; color: @muted; margin: 7px 10px 6px; }
+.files .brand { font-size: 17px; font-weight: bold; padding-left: 10px; }
+.files .folder, .files .brand image { color: @accent; }
+.files .secondary, .files .footer { color: @muted; font-size: 13px; }
+.files .footer { padding: 9px 15px; background: @card; border-top: 1px solid @edge; }
+.files .crumb { padding: 2px 7px; }
+.files .last { font-weight: bold; }
+.files columnview header, .files columnview header button { background: @bg; color: @muted; font-size: 13px; font-weight: bold; }
+.files columnview header { border-bottom: 1px solid @edge; }
+.files columnview header button { padding: 5px 12px; }
+.files columnview header button:hover { background: @card; }
+.files columnview cell { padding: 2px 12px; }
+.files columnview row { background: @bg; color: @ink; }
+.files columnview row:hover { background: @card; }
+.files columnview row:selected { background: @hilite; color: @ink; }
+.files columnview row:selected .secondary { color: @ink; }
+.files .preview { background: @card; border-left: 1px solid @edge; padding: 18px 14px; }
+.files .preview-title { font-weight: 700; font-size: 15px; }
+.files .text-preview { font: 12px monospace; }
+.files .empty { color: @muted; font-size: 15px; }
+.files entry { color: @ink; background: @bg; caret-color: @ink; border: 1px solid @edge; border-radius: 7px; padding: 4px 8px; }
+.files entry:focus-within { border-color: @accent; }
+.files .toolbar separator { background: @edge; margin: 4px 6px; }
+.files gridview { background: @bg; color: @ink; padding: 8px; }
+.files gridview child { padding: 8px 5px 4px; margin: 3px; border-radius: 9px; }
+.files gridview child:hover { background: @card; }
+.files gridview child:selected { background: @hilite; color: @ink; }
+.files gridview child:focus-visible { outline: 1px solid @accent; outline-offset: -1px; }
+.files rubberband { background: alpha(@accent, 0.18); border: 1px solid @accent; }
+.files popover contents { background: @bg; color: @ink; padding: 6px; border: 1px solid @edge; }
+.files popover button { padding: 1px 10px; }
+.files .drop-folder { background: @hilite; outline: 1px solid @accent; }
+.files notebook > header { background: @card; border: none; }
+.files notebook tab { color: @muted; padding: 2px 9px; }
+.files notebook tab:checked { color: @ink; box-shadow: inset 0 -2px @accent; }
+.files notebook tab button { min-width: 18px; min-height: 18px; }
+.files .footer button.undo { min-height: 16px; padding: 0 6px; }

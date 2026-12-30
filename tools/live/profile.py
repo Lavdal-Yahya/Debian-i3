@@ -1,0 +1,63 @@
+#!/usr/bin/python3
+"""Stage a private live profile, including the build-time drift baseline."""
+from pathlib import Path
+import json
+import re
+import shutil
+import sys
+import xml.etree.ElementTree as ET
+
+root = Path(__file__).resolve().parents[2]
+work = Path(sys.argv[1]).resolve()
+assert not work.is_relative_to(root)
+src = work / "source"
+home = work / "staging/profile"
+home.mkdir(parents=True, exist_ok=False)
+entries = (root / "lib/desktop-files").read_text().splitlines()
+for name in entries + ["lib/desktop-files", "configs/xorg/90-magicbook-touchpad.conf",
+                       "configs/zram/zramswap", "rust/Cargo.toml", "rust/Cargo.lock", "rust/build.rs"]:
+    (src / name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / name, src / name)
+for name in ["rust/files/Cargo.toml", "rust/files/Cargo.lock"]:
+    (src/name).parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root/name, src/name)
+for name in ["rust/src", "rust/themes", "rust/files/src"]:
+    shutil.copytree(root / name, src / name)
+picom = src / "configs/picom/picom.conf"
+picom.write_text(picom.read_text().replace('"glx"', '"xrender"').replace('vsync = true', 'vsync = false'))
+i3 = src / "configs/i3/config"
+# Stage only bindings delivered by this profile, regardless of host PATH.
+text = i3.read_text().replace("Terminess Nerd Font Mono", "DejaVu Sans Mono")
+for command in ("desktop-launch code", "sudo lazydocker", "lazyssh"):
+    text, count = re.subn(r"(?m)^# Key: [^\n]*\nbindsym [^\n]*" + re.escape(command) + r'[^\n]*\n', "", text)
+    if count != 1:
+        raise ValueError(f"Review optional binding for {command}")
+i3.write_text(text)
+(home/".config").mkdir()
+(home/".config/mimeapps.list").write_text("[Default Applications]\ninode/directory=thunar.desktop;\n")
+menu = src / "scripts/dmenu"
+menu.write_text(menu.read_text().replace("Terminess Nerd Font Mono", "DejaVu Sans Mono"))
+for name in entries:
+    kind, rel = name.split("/", 1)
+    dest = home / (".config" if kind == "configs" else ".local/bin") / rel
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text((src/name).read_text().replace("__HOME__", "/home/live"))
+    dest.chmod(0o755 if kind == "scripts" else 0o644)
+for version in [3, 4]:
+    dest = home / f".config/gtk-{version}.0/settings.ini"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    dest.write_text("[Settings]\ngtk-application-prefer-dark-theme=true\n")
+p = json.loads((src/"rust/themes/muted-gold.json").read_text())
+channel = ET.Element("channel", name="xfce4-terminal", version="1.0")
+for name in ["use-theme", "cursor-use-default", "selection-use-default"]:
+    ET.SubElement(channel, "property", name="color-"+name, type="bool", value="false")
+for name, key in {"background":"background","foreground":"foreground","cursor":"foreground",
+                  "cursor-foreground":"background","selection":"background",
+                  "selection-background":"accent","palette":"ansi"}.items():
+    value = p[key] if key != "ansi" else ";".join(p[key])
+    ET.SubElement(channel, "property", name="color-"+name, type="string", value=value)
+dest = home / ".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml"
+dest.parent.mkdir(parents=True, exist_ok=True)
+ET.ElementTree(channel).write(dest, encoding="utf-8", xml_declaration=True)
+for name in ["configs/xorg/90-magicbook-touchpad.conf","configs/zram/zramswap"]:
+    shutil.copyfile(src / name, work/"staging"/Path(name).name)

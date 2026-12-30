@@ -1,0 +1,47 @@
+#!/bin/sh
+# Optional applications are installed separately from the i3 profile.
+set -eu
+[ "$#" -eq 1 ] || exit 2
+case "$HOME" in /*) ;; *) echo 'HOME must be absolute' >&2; exit 1 ;; esac
+bin="$HOME/.local/bin"
+case "$1" in
+    center) set -- "$bin/magicbook" center ;;
+    themes) set -- "$bin/magicbook" theme pick ;;
+    files)
+        set -- "$bin/magicbook-files"
+        if [ ! -e "$1" ] && [ ! -L "$1" ]; then set -- /usr/bin/magicbook-files; fi ;;
+    brighter|dimmer)
+        # Keep the base i3 profile usable without the optional Rust tools.
+        device=
+        for panel in /sys/class/backlight/*; do
+            [ -r "$panel/max_brightness" ] || continue
+            read -r max < "$panel/max_brightness" || continue
+            case "$max" in ""|0*|*[!0-9]*) continue ;; esac
+            if [ -n "$device" ]; then device=; break; fi
+            device=${panel##*/}
+            minimum=$(((max + 99) / 100))
+        done
+        if [ -n "$device" ]; then
+            step=+5%
+            if [ "$1" = dimmer ]; then step=5%-; fi
+            exec timeout -k 1 4 brightnessctl -c backlight -d "$device" --min-value="$minimum" set "$step"
+        fi
+        echo 'No unambiguous backlight available' >&2
+        exit 1 ;;
+    code)   set -- /usr/bin/code ;;
+    *) exit 2 ;;
+esac
+if [ -f "$1" ] && [ -x "$1" ]; then
+    case "$1" in
+        "$bin"/*) if [ -L "$1" ] && ! { [ "$1" = "$bin/magicbook" ] &&
+            [ "$(readlink -f -- "$1")" = /usr/bin/magicbook ]; }; then
+            echo "Refusing redirected local executable: ${1##*/}" >&2
+            exit 1
+        fi ;;
+    esac
+    exec "$@"
+fi
+echo "Unavailable: install ${1##*/} first" >&2
+[ -f "$bin/dmenu" ] && [ ! -L "$bin/dmenu" ] && [ -x "$bin/dmenu" ] || exit 1
+printf '%s\n' "Close" | "$bin/dmenu" -l 1 -p "Unavailable  /  Install ${1##*/} first" >/dev/null || :
+exit 1

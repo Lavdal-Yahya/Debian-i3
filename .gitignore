@@ -37,3 +37,18 @@ id_ed25519
 # Python test/tool caches
 __pycache__/
 *.py[cod]
+
+# Local Cargo builds
+/rust/target/
+
+/rust/files/target/
+
+# Local distribution output and build workspaces
+/dist/
+*.deb
+*.iso
+*.qcow2
+*.img
+*.tar.gz
+*.tar.xz
+*.tar.zst

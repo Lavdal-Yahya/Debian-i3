@@ -28,9 +28,8 @@ while (($#)); do
     esac
 done
 
-files=(configs/i3/config configs/i3status/config configs/picom/picom.conf
-    configs/zsh/zshrc configs/xorg/90-magicbook-touchpad.conf configs/zram/zramswap
-    scripts/awake-toggle scripts/monitor-setup)
+load_desktop_files "$ROOT"
+files=("${DESKTOP_FILES[@]}" configs/zsh/zshrc configs/xorg/90-magicbook-touchpad.conf configs/zram/zramswap)
 optional=(configs/starship/starship.toml configs/zsh/zprofile configs/zsh/zshenv)
 show_changes() {
     local file status
@@ -99,22 +98,25 @@ capture() {
     mkdir -p -- "$SNAPSHOT/$(dirname "$destination")"
     cp -p -- "$source" "$SNAPSHOT/$destination"
 }
-capture "$CAPTURE_HOME/.config/i3/config" configs/i3/config
-capture "$CAPTURE_HOME/.config/picom/picom.conf" configs/picom/picom.conf
+for file in "${DESKTOP_FILES[@]}"; do
+    source_path="$CAPTURE_HOME/$(desktop_path "$file")"
+    case "$file" in
+        configs/i3status/config)
+            if [[ -e "$source_path" || -L "$source_path" ]]; then
+                require_file "$source_path"
+                render_status "$CAPTURE_HOME" "$CAPTURE_HOME/" '__HOME__/' < "$source_path" > "$SNAPSHOT/$file"
+            else
+                printf '[SKIP] Missing: %s (repository version retained)\n' "$source_path"
+            fi ;;
+        *) capture "$source_path" "$file" ;;
+    esac
+done
 capture "$CAPTURE_HOME/.zshrc" configs/zsh/zshrc
 capture "$CAPTURE_HOME/.config/starship.toml" configs/starship/starship.toml
 capture "$CAPTURE_HOME/.zprofile" configs/zsh/zprofile
 capture "$CAPTURE_HOME/.zshenv" configs/zsh/zshenv
-capture "$CAPTURE_HOME/.local/bin/awake-toggle" scripts/awake-toggle
-capture "$CAPTURE_HOME/.local/bin/monitor-setup" scripts/monitor-setup
 capture "$SYSTEM_ROOT/etc/X11/xorg.conf.d/90-magicbook-touchpad.conf" configs/xorg/90-magicbook-touchpad.conf
 capture "$SYSTEM_ROOT/etc/default/zramswap" configs/zram/zramswap
-STATUS="$CAPTURE_HOME/.config/i3status/config"
-if [[ -e "$STATUS" || -L "$STATUS" ]]; then
-    require_file "$STATUS"
-    render_status "$CAPTURE_HOME" "$CAPTURE_HOME/.cache/i3-awake/enabled" '__HOME__/.cache/i3-awake/enabled' \
-        < "$STATUS" > "$SNAPSHOT/configs/i3status/config"
-fi
 bash "$ROOT/verify.sh" --root "$SNAPSHOT"
 show_changes
 complete=true

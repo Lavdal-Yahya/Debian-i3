@@ -1,0 +1,115 @@
+#!/usr/bin/python3
+"""Read-only shortcut guide for the running MagicBook i3 configuration."""
+import os
+import shutil
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+
+NAMES = {
+    "$mod": "Super", "Mod4": "Super", "Return": "Enter", "Escape": "Esc",
+    "space": "Space", "semicolon": ";", "Print": "Print Screen",
+    "XF86AudioRaiseVolume": "Volume Up", "XF86AudioLowerVolume": "Volume Down",
+    "XF86AudioMute": "Mute", "XF86AudioMicMute": "Mic Mute",
+    "XF86MonBrightnessUp": "Brightness Up", "XF86MonBrightnessDown": "Brightness Down",
+}
+
+
+def shortcut(combo):
+    keys = [NAMES.get(k, k.upper() if len(k) == 1 else k) for k in combo.split("+")]
+    if "Super" in keys:
+        keys.insert(0, keys.pop(keys.index("Super")))
+    return "+".join(keys)
+
+
+def describe(command):
+    for prefix, label in [("workspace number ", "Switch to workspace "),
+                          ("move container to workspace number ", "Move window to workspace ")]:
+        if command.startswith(prefix):
+            return label + command[len(prefix):].removeprefix("$ws")
+    if command.startswith("resize "):
+        return " ".join(command.split()[1:3]).capitalize()
+    if command == 'mode "default"':
+        return "Leave resize mode"
+    if command.startswith("exec "):
+        # Unannotated shell commands may contain private paths or arguments.
+        return "Custom command"
+    return command[:1].upper() + command[1:]
+
+
+def available(command):
+    if command.endswith("desktop-launch files"):
+        path = Path.home() / ".local/bin" / "magicbook-files"
+        if path.is_symlink():
+            return False
+        if not path.exists():
+            path = Path("/usr/bin/magicbook-files")
+        return path.is_file() and os.access(path, os.X_OK)
+    if command.endswith("desktop-launch code"):
+        return os.access("/usr/bin/code", os.X_OK)
+    if command.endswith('sudo lazydocker"'):
+        return shutil.which("sudo") and shutil.which("lazydocker")
+    if command.endswith("-e lazyssh"):
+        return shutil.which("lazyssh")
+    if command.endswith(("desktop-launch brighter", "desktop-launch dimmer")):
+        return len(list(Path("/sys/class/backlight").glob("*/max_brightness"))) == 1
+    return True
+
+
+def rows(config, usable=available):
+    mode = label = ""
+    groups = {}
+    for line in config.splitlines():
+        line = line.strip()
+        if line.startswith("# Key: "):
+            label = line[7:].strip()
+            continue
+        if match := re.fullmatch(r'mode "([^"]+)"\s*\{', line):
+            mode = match[1].capitalize()
+        elif line == "}":
+            mode = ""
+        elif match := re.fullmatch(r'bindsym\s+(?:--\S+\s+)*(\S+)\s+(.+)', line):
+            combo, command = match.groups()
+            if not usable(command):
+                label = ""
+                continue
+            title = label or describe(command)
+            if mode:
+                title = f"{mode} mode  /  {title}"
+            groups.setdefault((title, command), []).append(shortcut(combo))
+        label = ""
+    for (title, _), keys in groups.items():
+        yield f"{' / '.join(keys):<34}  {title}"
+
+
+def main():
+    if sys.argv[1:] not in ([], ["--list"]):
+        sys.exit("Usage: keybindings [--list]")
+    try:
+        config = subprocess.check_output(["/usr/bin/i3-msg", "-t", "get_config"],
+                                         text=True, timeout=3, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.SubprocessError, UnicodeError):
+        sys.exit("Cannot read the running i3 configuration. Check your X session.")
+    guide = "\n".join(rows(config))
+    if not guide:
+        sys.exit("No i3 shortcuts found")
+    if sys.argv[1:]:
+        print(guide)
+        return
+    menu = Path.home() / ".local/bin/dmenu"
+    if not menu.is_file() or menu.is_symlink():
+        sys.exit("Shortcut menu unavailable. Check the local Dmenu wrapper.")
+    # Never execute a selection or arbitrary text typed into the guide.
+    try:
+        result = subprocess.run([menu, "-i", "-l", "16", "-p", "Keybindings  /  Search"],
+                                text=True, input=guide+"\n", stdout=subprocess.DEVNULL)
+    except OSError:
+        sys.exit("Could not start Dmenu. Check its execute permission.")
+    if result.returncode not in (0, 1):  # Escape cancels Dmenu.
+        sys.exit(result.returncode)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,32 @@
+Browse
+Ctrl+1 / 2 / 3|Grid / list / details
+Alt+1 / 2 / 3|Sort by name / size / date
+Ctrl+H|Toggle hidden files
+Ctrl+F / Ctrl+I / /|Filter this folder
+Ctrl+L|Enter a location
+Ctrl+K|Connect to a server
+Alt+← / → / ↑|Back / forward / parent
+Alt+Home|Go home
+Enter / Ctrl+O|Open selection
+Space / F11|Toggle preview
+F5 / Ctrl+R|Refresh
+F9|Toggle Places
+Manage files
+Ctrl+Z|Undo last file operation
+Ctrl+Shift+N|New folder
+F2|Rename
+Delete|Move to Trash…
+Ctrl+X / C / V|Cut / copy / paste
+Ctrl+D|Duplicate
+Ctrl+Alt+C|Copy location
+Alt+Enter|Show properties
+Ctrl+A / Esc|Select all / clear
+Ctrl+Shift+A|Invert selection
+Ctrl+S|Select by pattern
+Shift+F10|Context menu
+Windows and tabs
+Ctrl+T / Ctrl+W|New tab / close tab
+Ctrl+Shift+T|Reopen last closed folder
+Ctrl+Tab / Ctrl+Shift+Tab|Next / previous tab
+Ctrl+N / Ctrl+Q|New window / close window
+F4 / Shift+F4|Open terminal here

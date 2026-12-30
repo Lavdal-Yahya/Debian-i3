@@ -1,0 +1,6 @@
+#!/bin/sh
+# Shared desktop theme. Caller arguments may override individual defaults.
+exec /usr/bin/dmenu \
+    -fn 'Terminess Nerd Font Mono:size=14' \
+    -nb '#191714' -nf '#c8b58f' \
+    -sb '#b5a07a' -sf '#191714' "$@"

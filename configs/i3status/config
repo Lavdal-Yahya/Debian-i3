@@ -3,7 +3,7 @@ general {
     colors = true
     interval = 5
     markup = "pango"
-    color_good = "#ffffff"
+    color_good = "#c8b58f"
     color_degraded = "#ffcc66"
     color_bad = "#ff6666"
 }
@@ -44,13 +44,13 @@ order += "path_exists awake"
 
 path_exists awake {
     path = "__HOME__/.cache/i3-awake/enabled"
-    format = "<span foreground='#88cc88' font_family='FontAwesome'></span>"
-    format_down = "<span foreground='#777777' font_family='FontAwesome'></span>"
+    format = "<span foreground='#c8b58f' font_family='FontAwesome'></span>"
+    format_down = "<span foreground='#a1967e' font_family='FontAwesome'></span>"
 }
 
 volume master {
     device = "pulse"
     format = "<span font_family='FontAwesome'></span> %volume"
-    format_muted = "<span foreground='#777777' font_family='FontAwesome'></span> muted"
+    format_muted = "<span foreground='#a1967e' font_family='FontAwesome'></span> muted"
 }
 

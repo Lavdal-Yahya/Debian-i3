@@ -1,0 +1,28 @@
+#!/bin/sh
+# initramfs-tools init-bottom, after live-boot has assembled the overlay.
+case "${1:-}" in prereqs) echo udev; exit 0;; esac
+[ "${BOOT:-}" = live ] || exit 0
+set -eu
+loop=$(awk '$2=="/run/live/rootfs/filesystem.squashfs" && $3=="squashfs" {print $1}' /proc/mounts)
+case "$loop" in /dev/loop[0-9]*) ;; *) exit 0;; esac
+
+# QEMU SVGA II lacks pitchlock. If vmwgfx failed to bind, logind can
+# leave LightDM waiting indefinitely even though Xorg can drive this VGA.
+for pci in /sys/bus/pci/devices/*; do
+    [ "$(cat /sys/class/dmi/id/sys_vendor 2>/dev/null)" = QEMU ] &&
+        [ -f "$pci/vendor" ] && [ "$(cat "$pci/vendor")" = 0x15ad ] &&
+        [ "$(cat "$pci/device")" = 0x0405 ] && [ ! -L "$pci/driver" ] &&
+        [ "$(cat "$pci/boot_vga" 2>/dev/null)" = 1 ] || continue
+    printf '[LightDM]\nlogind-check-graphical=false\n' >"${rootmnt:?}/etc/lightdm/lightdm.conf.d/95-live-svga.conf"
+done
+
+# /run is noexec. Stage an independent executable root for systemd's
+# shutdown pivot using the same amd64 BusyBox and loader as this initrd.
+dir=/run/initramfs
+mount -t tmpfs -o mode=0700,nodev,nosuid,size=8m tmpfs "$dir"
+mkdir -p "$dir/bin" "$dir/lib64" "$dir/lib/x86_64-linux-gnu"
+cp -L /bin/busybox "$dir/bin/"
+cp -L /lib64/ld-linux-x86-64.so.2 "$dir/lib64/"
+cp -L /lib/x86_64-linux-gnu/libc.so.6 /lib/x86_64-linux-gnu/libresolv.so.2 "$dir/lib/x86_64-linux-gnu/"
+echo "${loop##*/}" >"$dir/live-loop"
+cp "${rootmnt:?}/usr/lib/magicbook/live-shutdown" "$dir/shutdown"

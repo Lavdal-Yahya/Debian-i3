@@ -1,0 +1,179 @@
+# MagicBook Live · private amd64 prototype
+
+Application work is paused while the private live image is being validated.
+Keep the image offline and use it in a disposable VM. There is no partitioner,
+installer, persistence layer for user data, signed update feed or Secure Boot
+support. The image uses Debian 13, the Debian live-boot overlay, Xorg, LightDM,
+i3, XRender Picom, PipeWire, NetworkManager, Thunar, Xfce Terminal and Firefox ESR.
+It includes the Rust Control Center, palette manager, diagnostics and battery
+filter. MagicBook Files is a separate experimental package. VS Code is absent.
+No laptop home directory, user-installed binaries or distribution secrets are
+inputs. DejaVu Sans Mono replaces the custom terminal font on the live desktop.
+
+## Boot
+
+Attach the ISO as a CD to an amd64 virtual machine with two vCPUs, 2 GiB RAM,
+standard VGA, no hard disk and no NIC. Use legacy BIOS or x64 UEFI with Secure
+Boot off. Choose the first entry. The second entry adds `nomodeset` for
+troubleshooting. Autologin opens i3. The disposable unprivileged account and
+its unlock password are both `live`. Root is locked. The credentials are public
+by design. Never store secrets in this session. Shut down to discard changes.
+
+Super+M opens the Control Center. Super+K lists shortcuts, Super+T selects
+a palette, Super+Enter opens Xfce Terminal and Super+E opens Thunar.
+Super+Ctrl+E opens MagicBook Files. Super+Escape opens the power menu. Super+Delete toggles keep-awake.
+The default is Muted Gold. The theme picker can restore the initial palette.
+
+## Build on Debian 13 amd64
+
+Use a clean private checkout and a normal account with KVM access. Allow at
+least 15 GiB of free disk space, a few GiB of spare memory, and HTTPS access
+to the Debian archives and crates.io. A readable running Debian kernel and
+its xz, zstd or uncompressed modules are needed to start the disposable builder.
+The image uses its own Debian kernel. Host requirements include Bash, Python 3
+with python3-apt, APT with Debian archive keys, sqv or gpgv, ca-certificates,
+curl, wget, fakeroot, dpkg-deb, tar, cpio, xz, zstd, gzip, e2fsprogs, kmod,
+initramfs-tools-core and a C linker. Build tools are resolved against the
+host's installed package versions. Use a compatible Trixie build host.
+This is an online rebuild recipe. Live Debian indexes, timestamps, generated
+password hashes and filesystem IDs can change between builds.
+
+Run from the project root with a new directory outside the checkout.
+
+```bash
+export W="$HOME/.cache/magicbook-live-$(date +%s)"
+bash tools/live/build.sh "$W"
+(cd "$W" && sha256sum -c SHA256SUMS)
+```
+
+The builder downloads authenticated Trixie, updates and security indexes
+into the new workspace. The two APT installation plans print download URLs
+only. The build verifies every package against the signed SHA-256 indexes.
+The package tools go into a private directory. No build package is installed
+on the host. The foreign bootstrap uses Debian's release signature and
+fakeroot. Rust dependencies are locked and compilations run frozen.
+
+A dedicated VM configures packages offline from the staged files, upgrades
+the bootstrap packages, checks dpkg and APT, creates a new live user and
+packs SquashFS. Only this VM runs the guest configuration and service setup.
+The builder gets one disposable raw disk. No host disk mappings or shared
+folders are needed. GRUB and xorriso generate the optical image with two
+firmware boot entries. Verification extracts the actual ISO, checks its
+payload, compares dpkg to the package manifest and Debian candidates, verifies
+the core binaries and checks selected identity and build paths.
+
+## Repeat the boot checks
+
+Use the build workspace from above. Run one test per firmware. Both checks
+log in via the guest serial console and send keys to that VM's private QEMU
+monitor. A normal run requests poweroff from the active guest i3 session
+and checks QEMU's exit. A failed run cleans up only its own process.
+Screenshots are under logs. Redirect console output to a separate file
+for each run. No user disk is attached.
+
+```bash
+(
+    export PATH="$W/tools/usr/bin:$W/tools/usr/sbin:/usr/sbin:/usr/bin:/sbin:/bin"
+    export LD_LIBRARY_PATH="$W/tools/usr/lib/x86_64-linux-gnu"
+    python3 -IB tools/live/check-boot.py bios &&
+    python3 -IB tools/live/check-boot.py uefi
+)
+```
+
+To check the second boot entry, append `--basic` to either test command.
+The harness checks both the presence and absence of `nomodeset`. Select
+`--video std`, `--video virtio` or `--video vmware`. Available RAM settings
+are `--memory 1024`, `--memory 1536` and `--memory 2048` in MiB. Run only one
+guest of each firmware type per workspace at a time. Repeated runs with
+the same label replace their screenshots.
+
+Use `bios --video virtio --extended` for restricted QEMU user networking
+without forwarding, DHCP, emulated HDA with silent playback, Files create
+and undo, the Applications menu, lock/unlock, S3 where advertised, reboot
+and overlay reset. No audio reaches the host. A DHCP lease on this link
+does not require an Internet route. Only the documented NetworkManager
+connectivity states are allowed as doctor warnings. Missing hardware is
+reported as information. Failures, unavailable probes and extra warnings
+fail the check. Resource samples and desktop wait times are observations,
+not guaranteed startup or steady-state measurements.
+
+For a paired size measurement run `bash tools/live/measure-files.sh "$W-control"`
+with W exported after the build. Allow space for another disposable raw
+disk. This makes a non-release control with the same desktop and core,
+omitting the Files deb and requests for GTK4 and GVfs. The script compares
+common package versions and reports the ISO byte delta. The control retains
+the candidate's references to Files and must never be used as a release.
+
+## Release gates
+
+- Test the basic-graphics entry, virtual hardware variants, Polkit, hardware
+  acceleration, networking, firmware and actual laptop devices. Keep machine
+  power and backlight assumptions out of a public portable profile.
+- The private core .deb is assembled from a release build. Finish Debian
+  source packaging, clean-room builds, installed-system upgrade and
+  recovery tests, repository signing, copyright and source obligations.
+- Test interrupted package operations on disposable installed disks. Exercise
+  complete disk restore and verify boot, data and package state. Live overlay
+  reset and per-file rollback do not demonstrate whole-system recovery.
+- Complete license, branding, font and third-party review before sharing.
+  Do not treat this image or its local SHA-256 file as a signed release.
+
+## Private versioning and provenance
+
+Bump `tools/live/series` for a new image series. Each package takes its
+upstream version from Cargo.toml, then appends the series, Git history
+count and short revision. Use a complete, linear history for successive
+private upgrades. Rebased branches and shallow clones cannot guarantee
+version ordering. The build requires a clean checkout and archives HEAD
+into a new private workspace. Run it with Git and dpkg-dev installed.
+The source exporter remains the separate reproducible source checkpoint.
+This workflow does not yet produce Debian source packages or signed media.
+
+`/usr/share/magicbook/build.json` and the CD's `live/build.json` record UTC
+build time, commit, base and package versions. Use `magicbook status system`
+or its JSON form. The CD includes the package manifest and payload hashes.
+The final ISO hash and validation results stay outside the ISO to avoid a
+circular checksum. Preserve the exact indexes and Cargo lockfiles for review.
+
+`MB_DEB_CACHE` can name an existing local download directory. Every reused
+archive is copied and checked against fresh authenticated SHA-256 metadata.
+To exercise an upgrade, set `MB_PREVIOUS_CORE` to the
+previous core deb. Only the recorded live1 and live2 SHA-256 values are accepted. The
+offline builder tests purge and reinstall before creating the disposable user.
+Binary dependencies come from dpkg-shlibdeps on a compatible Debian 13 host
+and explicit runtime tool lists. Check the target transaction in the VM.
+
+## Experimental Files package
+
+The private tools include pkg-config, GTK development files and
+desktop-file-validate. The host needs compatible Debian runtime libraries
+for dpkg-shlibdeps. Both Cargo manifests are fetched with locked resolution
+and compiled frozen. Files ships separately with GVfs and its backends.
+The launcher does not advertise directory MIME types. Thunar remains the
+directory default and Super+E fallback. The Control Center and Super+Ctrl+E
+use the packaged binary if there is no local override.
+
+The tool-only fetch runs first. A second pass verifies every archive before
+bootstrap. A disposable copy seeds debootstrap's cache, so different stable
+and security versions cannot modify the verified pool.
+
+## Live boot and teardown regression checks
+
+The init-bottom hook runs only for a live SquashFS loop root. On QEMU with
+an unbound primary SVGA II adapter (15ad:0405) it changes the LightDM seat
+check in the disposable overlay. Xorg selects its driver. Other adapters
+retain the default seat check. The normal entry keeps kernel modesetting.
+
+The hook also stages BusyBox and its amd64 libraries on an executable tmpfs
+under the noexec /run. After systemd stops services, PID 1 pivots into this
+RAM root. The shutdown script moves the old run mount away, unmounts the
+overlay, waits up to five seconds for the recorded live loop to autoclear,
+then releases the medium. Cleanup failures go to the kernel console.
+No loop device is forcibly detached. Recheck the loader and library list
+when changing architectures or BusyBox packages.
+
+Both poweroff and reboot tests require a positive release marker and reject
+residual mount or loop warnings. Use the four standard firmware and graphics
+combinations, both BIOS SVGA entries, the extended BIOS VirtIO test and
+UEFI VirtIO at 1024 MiB. Add `uefi --memory 1536 --sections` for fullscreen
+Files and screenshots of eight Control Center sections.

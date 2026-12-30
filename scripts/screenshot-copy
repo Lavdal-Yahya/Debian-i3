@@ -1,0 +1,36 @@
+#!/bin/sh
+# Publish a private, complete capture before asking xclip to own the selection.
+set -eu
+[ "$#" -le 1 ] || exit 2
+case "${1-full}" in
+    full) set -- ;;
+    area) set -- -s ;;
+    *) echo 'Usage: screenshot-copy [full|area]' >&2; exit 2 ;;
+esac
+case "$HOME" in /*) ;; *) exit 1 ;; esac
+umask 077
+dir="$HOME/Pictures/Screenshots"
+if [ -L "$HOME/Pictures" ] || [ -L "$dir" ]; then echo 'Refusing redirected screenshot directory' >&2; exit 1; fi
+mkdir -p "$dir"
+cd "$dir"
+tmp=$(mktemp -d .capture-XXXXXXXX)
+cleanup() {
+    if [ -f "$tmp/image.png" ]; then unlink "$tmp/image.png"; fi
+    rmdir "$tmp"
+}
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
+# A fixed relative path keeps strftime and scrot substitutions out of HOME.
+scrot "$@" "$tmp/image.png"
+signature=$(od -An -tx1 -N8 "$tmp/image.png" | tr -d ' \n')
+end=$(tail -c 12 "$tmp/image.png" | od -An -tx1 | tr -d ' \n')
+if [ "$signature" != 89504e470d0a1a0a ] || [ "$end" != 0000000049454e44ae426082 ]; then
+    echo 'Incomplete screenshot. Clipboard unchanged.' >&2; exit 1
+fi
+file="$(date +%Y-%m-%d_%H-%M-%S_%N)-${tmp#.capture-}.png"
+mv -nT -- "$tmp/image.png" "$file"
+[ ! -e "$tmp/image.png" ] || exit 1
+if ! xclip -selection clipboard -t image/png -i "$file"; then
+    echo "Clipboard unavailable. Saved to $dir/$file" >&2
+    exit 1
+fi

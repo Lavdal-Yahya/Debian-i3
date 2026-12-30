@@ -1,0 +1,15 @@
+configs/i3/config
+configs/i3status/config
+configs/picom/picom.conf
+scripts/awake-toggle
+scripts/monitor-setup
+scripts/i3-battery-icons
+scripts/battery-filter
+scripts/dmenu
+scripts/dmenu_run
+scripts/power-menu
+scripts/color-picker-copy
+scripts/screenshot-copy
+scripts/crt-terminal
+scripts/keybindings
+scripts/desktop-launch

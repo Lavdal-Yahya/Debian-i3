@@ -60,7 +60,11 @@ def official_keys(directory=Path("/usr/share/keyrings")):
 
 
 def configuration(work):
-    """No host source lists, preferences, trust directories, or APT hooks."""
+    """Isolate indexes and policy, but retain dpkg status and APT install reasons.
+
+    APT writes auto-installed flags during commit. Discarding extended_states
+    with the scratch indexes leaves transitive dependencies marked manual.
+    """
     return f'''
 Dir::Etc::parts "{work}/empty";
 Dir::Etc::main "/dev/null";
@@ -74,7 +78,7 @@ Dir::Etc::netrc "/dev/null";
 Dir::Etc::netrcparts "{work}/empty";
 Dir::State "{work}/state";
 Dir::State::status "/var/lib/dpkg/status";
-Dir::State::extended_states "{work}/state/extended_states";
+Dir::State::extended_states "/var/lib/apt/extended_states";
 Dir::Cache "{work}/cache";
 Dir::Cache::pkgcache "";
 Dir::Cache::srcpkgcache "";

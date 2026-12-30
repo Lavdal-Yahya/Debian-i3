@@ -1,0 +1,20 @@
+{
+  "background": "#1B211F",
+  "foreground": "#D0D8C5",
+  "accent": "#A3B58B",
+  "highlight": "#B99A69",
+  "muted": "#929F91",
+  "separator": "#354138",
+  "surface": "#29332D",
+  "border": "#49584A",
+  "urgent": "#C1847B",
+  "urgent_background": "#C1847B",
+  "urgent_text": "#1B211F",
+  "warning": "#B99A69",
+  "charging": "#A3B58B",
+  "dark": true,
+  "ansi": [
+    "#29332D", "#C1847B", "#A3B58B", "#B99A69", "#88A9BB", "#B599AC", "#85B7A2", "#D0D8C5",
+    "#929F91", "#C59B8F", "#AFBE9B", "#BFAB82", "#9BB6BE", "#BCAAB3", "#99C0AB", "#E4E8DD"
+  ]
+}

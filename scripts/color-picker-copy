@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+[ "$#" -eq 0 ] || exit 2
+color=$(grabc -hex) || exit 1
+# Reject extra lines, empty selections and malformed colors before touching X.
+case "$color" in
+    \#[[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]][[:xdigit:]]) ;;
+    *) echo 'No valid color selected. Clipboard unchanged.' >&2; exit 1 ;;
+esac
+printf '%s' "$color" | xclip -selection clipboard

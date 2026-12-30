@@ -1,48 +1,68 @@
 #!/bin/sh
+# Keep the X server settings and status marker in sync, including rapid toggles.
 set -eu
-
+export LC_ALL=C
+usage() { echo 'Usage: awake-toggle [on|off|toggle|login]' >&2; exit 2; }
+[ "$#" -le 1 ] || usage
+action=${1-toggle}
+case "$action" in on|off|toggle|login) ;; *) usage ;; esac
 case "$HOME" in /*) ;; *) echo 'HOME must be absolute' >&2; exit 1 ;; esac
+umask 077
 state_dir="$HOME/.cache/i3-awake"
 marker="$state_dir/enabled"
-action="${1:-toggle}"
-if [ "$#" -gt 1 ]; then
-    printf 'Usage: awake-toggle [on|off|toggle]\n' >&2; exit 1
-fi
-case "$action" in on|off|toggle) ;; *) printf 'Usage: awake-toggle [on|off|toggle]\n' >&2; exit 1 ;; esac
-# Refuse state redirection through existing symlinks, including ancestors.
 component="$state_dir"
 while [ "$component" != / ]; do
-    if [ -L "$component" ]; then printf 'Unsafe state path: %s\n' "$component" >&2; exit 1; fi
+    if [ -L "$component" ]; then echo 'Unsafe state directory' >&2; exit 1; fi
     component=$(dirname -- "$component")
 done
-if [ -L "$marker" ] || { [ -e "$marker" ] && [ ! -f "$marker" ]; }; then printf 'Unsafe state marker\n' >&2; exit 1; fi
-(umask 077; mkdir -p "$state_dir")
-
-if [ "$action" = "toggle" ]; then
-    if [ -f "$marker" ]; then
-        action=off
-    else
-        action=on
-    fi
+mkdir -p "$state_dir"
+exec 9< "$state_dir"
+flock -w 3 9 || { echo 'Another keep-awake change is in progress' >&2; exit 1; }
+if [ -L "$marker" ] || { [ -e "$marker" ] && [ ! -f "$marker" ]; }; then
+    echo 'Unsafe state marker' >&2; exit 1
 fi
-
-case "$action" in
-    on)
-        xset s off
-        xset -dpms
-        touch "$marker"
-        ;;
-    off)
-        xset s 600
-        xset +dpms
-        xset dpms 0 0 600
-        rm -f "$marker"
-        ;;
-    *)
-        printf 'Usage: awake-toggle [on|off|toggle]\n' >&2
-        exit 1
-        ;;
-esac
-
-# Refresh the bar immediately.
-pkill -USR1 -u "$(id -u)" -x i3status || true
+if [ "$action" = toggle ]; then
+    if [ -f "$marker" ]; then action=off; else action=on; fi
+fi
+set_x() { timeout -k 1 3 xset "$@"; }
+# Capture numeric tokens only. Some X servers have no DPMS extension.
+snapshot=$(set_x q) || exit 1
+values=$(printf '%s\n' "$snapshot" | awk '
+    $1=="timeout:" && $3=="cycle:" {t=$2; c=$4}
+    $1=="Standby:" && $3=="Suspend:" && $5=="Off:" {s=$2; p=$4; o=$6}
+    $1=="DPMS" && $2=="is" {d=$3}
+    /does not have the DPMS [Ee]xtension/ {d="absent"; s=p=o=0}
+    END {
+        if (t !~ /^[0-9]+$/ || c !~ /^[0-9]+$/ || s !~ /^[0-9]+$/ ||
+            p !~ /^[0-9]+$/ || o !~ /^[0-9]+$/ || d !~ /^(Enabled|Disabled|absent)$/) exit 1
+        print t,c,s,p,o,d
+    }') || { echo 'Cannot read the current X power settings' >&2; exit 1; }
+read -r old_time cycle standby suspend off dpms <<STATE
+$values
+STATE
+rollback() {
+    trap - EXIT HUP INT TERM
+    failed=false
+    set_x s "$old_time" "$cycle" || failed=true
+    if [ "$dpms" != absent ]; then
+        set_x dpms "$standby" "$suspend" "$off" || failed=true
+        if [ "$dpms" = Disabled ]; then set_x -dpms || failed=true; else set_x +dpms || failed=true; fi
+    fi
+    if "$failed"; then echo 'Rollback incomplete. Check xset q.' >&2
+    else echo 'Previous X power settings restored.' >&2; fi
+    exit 1
+}
+trap rollback EXIT
+trap 'exit 1' HUP INT TERM
+if [ "$action" = on ]; then
+    set_x s off
+    if [ "$dpms" != absent ]; then set_x -dpms; fi
+    if [ ! -f "$marker" ]; then (set -C; : > "$marker"); fi
+else
+    set_x s 600
+    if [ "$dpms" != absent ]; then set_x +dpms; set_x dpms 0 0 600; fi
+    if [ -f "$marker" ]; then unlink "$marker"; fi
+fi
+trap - EXIT HUP INT TERM
+[ "$action" != login ] || exit 0
+pkill -USR1 --require-handler -u "$(id -u)" -x i3status || true

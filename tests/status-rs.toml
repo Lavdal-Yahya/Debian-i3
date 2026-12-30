@@ -1,0 +1,58 @@
+# Benchmark fixture for i3status-rs 0.36.2. Never install as the live config.
+icons_format = "{icon}"
+
+[[block]]
+block = "sound"
+driver = "pulseaudio"
+format = "{<span font_family='FontAwesome'></span> $volume.eng(w:1)|<span foreground='#a1967e' font_family='FontAwesome'></span> muted}"
+
+[[block]]
+block = "battery"
+driver = "sysfs"
+interval = 5
+format = "<span font_family='FontAwesome'>$icon</span> $percentage.eng(w:5)"
+charging_format = "<span foreground='#88cc88' font_family='FontAwesome'> $icon</span> $percentage.eng(w:5)"
+full_format = "<span foreground='#88cc88' font_family='FontAwesome'>$icon</span> $percentage.eng(w:5)"
+not_charging_format = "<span font_family='FontAwesome'>$icon</span> $percentage.eng(w:5)"
+empty_format = "<span font_family='FontAwesome'>$icon</span> $percentage.eng(w:5)"
+missing_format = "No battery"
+full_threshold = 100.0
+empty_threshold = 0.0
+critical = 14.999
+warning = 14.999
+info = 0.0
+good = 100.0
+[block.theme_overrides]
+critical_fg = "#ff6666"
+[block.icons_overrides]
+# One entry per 5% bin, giving 15/35/60/85% transitions.
+bat = ["","","","","","","","","","","","","","","","","","","",""]
+bat_charging = ["","","","","","","","","","","","","","","","","","","",""]
+
+[[block]]
+block = "disk_space"
+interval = 5
+path = "/"
+format = "<span font_family='FontAwesome'></span>  $available.eng(prefix:Gi,w:5,prefix_space:true)"
+
+[[block]]
+block = "memory"
+interval = 5
+format = "<span font_family='FontAwesome'></span>  $mem_used.eng(prefix:Gi,w:3,prefix_space:true) \\| $mem_avail.eng(prefix:Gi,w:3,prefix_space:true)"
+warning_mem = 86.38
+critical_mem = 100.0
+[block.theme_overrides]
+warning_fg = "#ffcc66"
+
+[[block]]
+block = "time"
+interval = 5
+format = "$timestamp.datetime(f:'%Y-%m-%d %H:%M')"
+
+[[block]]
+block = "custom"
+shell = "/bin/sh"
+interval = "once"
+watch_files = ["@DIR@"]
+format = "$text.pango-str()"
+command = '''if [ -f "$BAR_FIXTURE/enabled" ]; then c='#c8b58f'; else c='#a1967e'; fi; printf "<span foreground='%s' font_family='FontAwesome'></span>" "$c"'''

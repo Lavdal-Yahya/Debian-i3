@@ -74,6 +74,9 @@ class PolicyTests(unittest.TestCase):
                                     capture_output=True, text=True, check=True)
             self.assertIn(f'Dir::Etc::sourceparts "{work}/empty";', result.stdout)
             self.assertIn(f'Dir::Etc::main "/dev/null";', result.stdout)
+            self.assertIn(f'Dir::State "{work}/state";', result.stdout)
+            self.assertIn('Dir::State::status "/var/lib/dpkg/status";', result.stdout)
+            self.assertIn('Dir::State::extended_states "/var/lib/apt/extended_states";', result.stdout)
             self.assertNotIn('DPkg::Post-Invoke::', result.stdout)
             self.assertNotIn('APT::Update::Post-Invoke::', result.stdout)
 

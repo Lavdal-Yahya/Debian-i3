@@ -1,0 +1,16 @@
+Dir::Etc::Parts "@WORK@/empty";
+Dir::Etc::main "/dev/null";
+Dir::Etc::sourcelist "@WORK@/sources.list";
+Dir::Etc::sourceparts "@WORK@/empty";
+Dir::Etc::preferencesparts "@WORK@/empty";
+Dir::Etc::preferences "@WORK@/empty/prefs";
+Dir::State "@WORK@/state";
+Dir::State::lists "@WORK@/state/lists";
+Dir::State::status "@WORK@/state/status";
+Dir::Cache "@WORK@/cache";
+Dir::Log "@WORK@/logs";
+Acquire::Languages "none";
+Acquire::Retries "4";
+APT::Install-Recommends "false";
+APT::Install-Suggests "false";
+Acquire::GzipIndexes "false";

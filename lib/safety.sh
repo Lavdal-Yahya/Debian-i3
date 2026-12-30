@@ -121,3 +121,24 @@ copy_safe() {
     "${privileged[@]}" install -m "$mode" -- "$source" "$destination"
     printf 'Installed: %s\n' "$destination"
 }
+
+# Always read the tool's manifest, even when validating an untrusted snapshot.
+load_desktop_files() {
+    local file
+    DESKTOP_FILES=()
+    require_file "$1/lib/desktop-files"
+    while IFS= read -r file || [[ -n "$file" ]]; do
+        [[ "$file" =~ ^scripts/[a-zA-Z0-9_-]+$ || "$file" =~ ^configs/(i3|i3status|picom)/[a-zA-Z0-9_-]+([.][a-z]+)?$ ]] ||
+            die 'Invalid desktop manifest entry'
+        DESKTOP_FILES+=("$file")
+    done < "$1/lib/desktop-files"
+    (( ${#DESKTOP_FILES[@]} )) || die 'Empty desktop manifest'
+}
+
+desktop_path() {
+    case "$1" in
+        scripts/*) printf '.local/bin/%s' "${1#scripts/}" ;;
+        configs/*) printf '.config/%s' "${1#configs/}" ;;
+        *) die 'Invalid desktop path' ;;
+    esac
+}

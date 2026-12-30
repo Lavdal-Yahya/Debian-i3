@@ -1,0 +1,41 @@
+#!/bin/busybox sh
+# PID 1 after systemd-shutdown has stopped services and switched roots.
+[ "$$" = 1 ] && [ -r /live-loop ] || exit 1
+/bin/busybox --install -s /bin
+export PATH=/bin
+case "$1" in reboot|poweroff|halt) action=$1;; *) action=reboot;; esac
+
+release_live() {
+    read -r loop </live-loop
+    test -d /sys/block
+    # Keep the medium mounted outside the overlay until the kernel has
+    # dropped its last SquashFS reference and autocleared the live loop.
+    mount --make-rprivate /
+    mkdir /media
+    mount -o move /oldroot/run /media
+    for m in $(awk '$2 ~ /^\/oldroot(\/|$)/ {print $2}' /proc/mounts | sort -r); do
+        umount "$m"
+    done
+    n=0
+    while [ -e "/sys/block/$loop/loop/backing_file" ]; do
+        [ "$n" -lt 50 ] || return 1
+        sleep 0.1
+        n=$((n+1))
+    done
+    for m in $(awk '$2 ~ /^\/media\// {print $2}' /proc/mounts | sort -r); do
+        umount "$m"
+    done
+    umount /media
+    awk '$2 ~ /^\/(oldroot|media)(\/|$)/ {exit 1}' /proc/mounts
+}
+(set -e; release_live)
+if [ "$?" = 0 ]; then
+    echo "<6>MagicBook: live root, loop and medium released ($action)" >/dev/kmsg
+    if grep -qw 'console=ttyS0,115200n8' /proc/cmdline && [ -c /dev/ttyS0 ]; then
+        echo "MagicBook: live root, loop and medium released ($action)" >/dev/ttyS0
+    fi
+else
+    echo '<3>MagicBook: live shutdown cleanup failed' >/dev/kmsg
+fi
+sync
+exec /bin/busybox "$action" -f

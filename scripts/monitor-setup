@@ -1,41 +1,203 @@
 #!/usr/bin/env bash
+# One fresh probe at login or on request. Never disable a connected display.
 set -euo pipefail
-# Keep the reviewed MagicBook layout; overrides are optional portability aids.
+export LC_ALL=C
+dry=false
+case $# in
+    0) ;;
+    1) case $1 in
+        --dry-run) dry=true ;;
+        --help|-h) echo 'Usage: monitor-setup [--dry-run]'; exit 0 ;;
+        *) echo 'Usage: monitor-setup [--dry-run]' >&2; exit 2 ;;
+    esac ;;
+    *) echo 'Usage: monitor-setup [--dry-run]' >&2; exit 2 ;;
+esac
+# An explicit pair or the VLR-WX9 can request the tested stacked layout.
+# Other machines use RandR's preferred mode, and only for a single new port.
+profile=${MAGICBOOK_DISPLAY_PROFILE:-auto}
+if [[ $profile == auto ]]; then
+    profile=portable
+    if [[ -r /sys/class/dmi/id/product_name && $(</sys/class/dmi/id/product_name) == VLR-WX9 ]]; then
+        profile=magicbook
+    fi
+fi
+case $profile in magicbook|portable) ;; *) echo "Invalid display profile" >&2; exit 2 ;; esac
+if [[ $profile == portable && -z ${MAGICBOOK_INTERNAL_OUTPUT:-}${MAGICBOOK_EXTERNAL_OUTPUT:-}${MAGICBOOK_HDMI_MODE:-}${MAGICBOOK_HDMI_RATE:-} ]]; then
+    probe() {
+        timeout -k 1 5 xrandr "$1" | awk '
+            $2 == "connected" || $2 == "disconnected" || $2 == "unknown" {
+                if ($1 !~ /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/ || seen[$1]++) exit 1
+                geom = $(3 + ($3 == "primary"))
+                active = geom ~ /^[0-9]+x[0-9]+[+-][0-9]+[+-][0-9]+$/
+                if (active) enabled++
+                if ($2 != "connected") next
+                connected++
+                if ($1 ~ /^(eDP|LVDS|DSI)([-0-9]|$)/) {
+                    panel=$1; panels++; internal_on=active
+                } else { external=$1; external_on=active }
+            }
+            END {
+                if (!connected) exit 1
+                if (connected == 2 && panels == 1 && internal_on && !external_on && enabled == 1)
+                    print "extend", panel, external
+                else print "keep"
+            }'
+    }
+    plan=$(probe --query) || { echo 'Cannot read RandR layout' >&2; exit 1; }
+    read -r action panel external <<< "$plan"
+    if [[ $action == keep ]]; then
+        if $dry; then echo "Preserve existing layout. No changes."; fi
+        exit 0
+    fi
+    if $dry; then
+        echo "Would run xrandr --output $external --auto --right-of $panel. No changes."
+        exit 0
+    fi
+    timeout -k 1 8 xrandr --output "$external" --auto --right-of "$panel"
+    timeout -k 1 5 xrandr --current | awk -v p="$panel" -v e="$external" '
+        ($1 == p || $1 == e) && $2 == "connected" && $(3+($3=="primary")) ~ /^[0-9]+x[0-9]+[+][0-9]+[+][0-9]+$/ {
+            split($(3+($3=="primary")), g, /[x+]/)
+            x[$1]=g[3]; width[$1]=g[1]
+        }
+        END {exit !(width[p] && width[e] && x[e]+0 == x[p]+width[p])}' ||
+        { echo 'Extended layout did not settle' >&2; exit 1; }
+    exit 0
+fi
 internal=${MAGICBOOK_INTERNAL_OUTPUT:-eDP-1}
 external=${MAGICBOOK_EXTERNAL_OUTPUT:-HDMI-1}
 mode=${MAGICBOOK_HDMI_MODE:-2560x1440}
 rate=${MAGICBOOK_HDMI_RATE:-59.95}
-for output in "$internal" "$external"; do
-    [[ "$output" =~ ^[[:alnum:]][[:alnum:]_.:-]*$ ]] || { echo 'Invalid output name' >&2; exit 1; }
-done
-[[ "$internal" != "$external" && "$mode" =~ ^[0-9]+x[0-9]+$ && "$rate" =~ ^[0-9]+([.][0-9]+)?$ ]] || { echo 'Invalid display mode/rate/output override' >&2; exit 1; }
 warn() { printf 'monitor-setup: %s\n' "$*" >&2; }
-if ! outputs=$(xrandr --query); then
-    warn 'Display query failed; no outputs changed.'; exit 1
+for output in "$internal" "$external"; do
+    [[ "$output" =~ ^[[:alnum:]][[:alnum:]_.:-]*$ ]] || { warn 'Invalid output name'; exit 1; }
+done
+if [[ $internal == "$external" || ! $mode =~ ^[1-9][0-9]*x[1-9][0-9]*$ ||
+      ! $rate =~ ^[0-9]+([.][0-9]+)?$ || $rate =~ ^0+([.]0+)?$ ]]; then
+    warn 'Invalid display mode/rate/output override'; exit 1
 fi
-connected() { awk -v name="$1" '$1 == name && $2 == "connected" { found=1 } END {exit !found}' <<< "$outputs"; }
-if ! connected "$internal"; then
-    warn "Internal output $internal missing/disconnected; retaining current layout."; exit 1
-fi
-# Enable the laptop first; never turn off an output if this fails.
-if ! xrandr --output "$internal" --primary --auto; then
-    warn 'Could not enable laptop; retaining external outputs.'; exit 1
-fi
-if connected "$external"; then
-    if awk -v name="$external" -v mode="$mode" -v rate="$rate" '
-        /^[^[:space:]]/ { active=($1==name) }
-        active && $1==mode { for(i=2;i<=NF;i++) {gsub(/[+*]/,"",$i); if($i==rate) found=1} }
-        END { exit !found }' <<< "$outputs"; then
-        if ! xrandr --output "$internal" --primary --auto \
-            --output "$external" --mode "$mode" --rate "$rate" --above "$internal"; then
-            warn 'HDMI layout failed; no output was disabled.'; exit 1
-        fi
-    else
-        warn "Unsupported $external mode $mode at $rate; laptop remains enabled, HDMI unchanged."
+
+# Only consume fixed decision tokens and the numeric advertised rate.
+# A connected output without geometry is not necessarily enabled.
+snapshot() {
+    local plan
+    if ! plan=$(timeout -k 1 5 xrandr "$1" | awk -v panel="$internal" -v port="$external" -v mode="$mode" -v rate="$rate" '
+        /^[^[:space:]]/ {
+            output = $1
+            if ($2 != "connected" && $2 != "disconnected" && $2 != "unknown") next
+            if (++seen[output] > 1) invalid = 1
+            state[output] = $2
+            primary[output] = ($3 == "primary")
+            geom = $(3 + primary[output])
+            if (geom ~ /^[0-9]+x[0-9]+[+][0-9]+[+][0-9]+$/) {
+                active[output] = 1
+                split(geom, g, /[x+]/)
+                x[output] = g[3]+0
+                y[output] = g[4]+0
+                height[output] = g[2]+0
+                if (output != panel && output != port) other = 1
+            }
+            next
+        }
+        output == port && state[port] == "connected" && $1 == mode {
+            for (i = 2; i <= NF; i++) {
+                value = $i
+                sub(/[+*]+$/, "", value)
+                if (value !~ /^[0-9]+([.][0-9]+)?$/) continue
+                if (index($i, "*")) current = value
+                delta = value - rate
+                if (delta < 0) delta = -delta
+                if (delta <= 0.010001 && (!found || delta < best)) {
+                    found = 1
+                    best = delta
+                    advertised = value
+                }
+            }
+        }
+        END {
+            if (invalid || state[panel] != "connected") { print "unsafe"; exit }
+            laptop = !active[panel] ? "inactive" : (primary[panel] ? "primary" : "secondary")
+            if (other) action = "other"
+            else if (state[port] == "disconnected") {
+                if (active[port]) action = "stale"
+                else if (x[panel] || y[panel]) action = "origin"
+                else action = "off"
+            } else if (state[port] != "connected") action = "unknown"
+            else if (!found) action = "unsupported"
+            else if (active[panel] && active[port] && current != "" && current+0 == advertised+0 &&
+                     x[port] == x[panel] && y[port]+height[port] == y[panel]) action = "ready"
+            else action = "place"
+            print laptop, action, advertised
+        }'); then
+        warn 'RandR query or parsing failed. Check the X session.'; exit 1
     fi
-elif awk -v name="$external" '$1==name {found=1} END {exit !found}' <<< "$outputs"; then
-    # Disconnected known HDMI only; a working laptop was established above.
-    if ! xrandr --output "$external" --off; then warn 'Could not disable disconnected HDMI'; exit 1; fi
-else
-    warn "Output $external absent; laptop remains enabled."
+    read -r panel action selected_rate <<< "$plan"
+    if [[ $action == other ]]; then warn "Another output is active. Preserving the multi-monitor layout."; exit 0; fi
+    if [[ $panel == unsafe ]]; then
+        warn "Missing or disconnected $internal, or ambiguous display data. Retaining layout."; exit 1
+    fi
+}
+
+request() {
+    if $dry; then
+        printf 'Would run xrandr'
+        printf ' %q' "$@"
+        printf '\n'
+    elif ! timeout -k 1 8 xrandr "$@"; then
+        warn 'Layout request failed. Check the active outputs before retrying.'; exit 1
+    fi
+}
+
+snapshot --query
+if [[ $panel == inactive ]]; then
+    # Confirm the panel actually came up before making an external change.
+    request --output "$internal" --primary --auto
+    if $dry; then
+        echo "Would recheck $internal and replan $external after enabling the panel. No changes."
+        exit 0
+    fi
+    snapshot --current
+    if [[ $panel != primary ]]; then
+        warn "Could not confirm $internal as active and primary. Skipping external changes."; exit 1
+    fi
 fi
+
+args=()
+if [[ $panel == secondary ]]; then args+=(--output "$internal" --primary); fi
+case "$action" in
+    place) args+=(--output "$external" --mode "$mode" --rate "$selected_rate" --above "$internal") ;;
+    origin|stale)
+        if [[ $panel != secondary ]]; then args+=(--output "$internal"); fi
+        args+=(--pos 0x0)
+        # --auto lets RandR re-evaluate connectivity, unlike an unconditional --off.
+        if [[ $action == stale ]]; then args+=(--output "$external" --auto); fi ;;
+    ready|off) ;;
+    unsupported) warn "Unsupported $external mode $mode at $rate. Leaving external layout alone." ;;
+    unknown) warn "Output $external absent or state unknown. Leaving external layout alone." ;;
+    other) warn 'Another output is active. Preserving the multi-monitor layout.' ;;
+    *) warn 'Unexpected display plan'; exit 1 ;;
+esac
+if $dry; then
+    printf '%s is active (%s). ' "$internal" "$panel"
+    case "$action" in
+        ready|place) printf '%s at %s, %s Hz above %s.\n' "$external" "$mode" "$selected_rate" "$internal" ;;
+        off) printf '%s is disconnected and inactive.\n' "$external" ;;
+        origin) printf 'Return the laptop panel to the origin.\n' ;;
+        stale) printf 'Clear the stale layout for disconnected %s.\n' "$external" ;;
+        *) printf 'Preserve the external layout.\n' ;;
+    esac
+fi
+if (( ${#args[@]} )); then
+    request "${args[@]}"
+    if ! $dry; then
+        requested=$action
+        snapshot --current
+        if [[ $panel != primary || $action == place || $action == stale || $action == origin ||
+              ( $requested == place && $action != ready ) ||
+              ( ( $requested == stale || $requested == origin ) && $action != off ) ]]; then
+            warn 'Requested layout did not settle. Inspect xrandr --current before retrying.'; exit 1
+        fi
+    fi
+elif $dry; then
+    echo 'No layout request needed.'
+fi
+if $dry; then echo 'No changes.'; fi
