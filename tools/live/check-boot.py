@@ -237,6 +237,12 @@ try:
     time.sleep(4)
     command('test -z "$(systemctl --failed --no-legend)" && dpkg-query -W magicbook-core')
     print(f"Desktop ready by {time.monotonic()-started:.1f}s including GRUB and settling", flush=True)
+    command("dpkg-query -W firmware-iwlwifi firmware-nvidia-graphics firmware-intel-graphics bluez wpasupplicant")
+    command("systemctl is-enabled bluetooth && systemctl is-active NetworkManager")
+    command("(for f in iwlwifi-9000-pu-b0-jf-b0-46.ucode intel/ibt-17-16-1.sfi intel/ibt-17-16-1.ddc "
+            "i915/kbl_dmc_ver1_04.bin nvidia/gp108/sec2/desc.bin nvidia/gp108/sec2/image.bin "
+            "nvidia/gp108/sec2/sig.bin; do test -s /usr/lib/firmware/$f || exit 1; done) "
+            "&& echo FIRMWARE_OK")
     command("magicbook status desktop && magicbook drift")
     command("magicbook status system && magicbook status power && magicbook status display")
     command("magicbook status system | grep -F 'MagicBook Linux' && test ! -e /etc/tlp.d/90-magicbook-charge.conf")

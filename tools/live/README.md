@@ -1,7 +1,7 @@
 # MagicBook Live · private amd64 prototype
 
 Application work is paused while the private live image is being validated.
-Use a disposable VM first. Live4 includes an offline whole-disk UEFI installer.
+Use a disposable VM first. Live5 includes an offline whole-disk UEFI installer.
 The default live session remains nonpersistent. Secure Boot and a signed
 MagicBook update feed are unsupported. The image uses Debian 13, the Debian live-boot overlay, Xorg, LightDM,
 i3, XRender Picom, PipeWire, NetworkManager, Thunar, Xfce Terminal and Firefox ESR.
@@ -29,6 +29,11 @@ The default is Muted Gold. The theme picker can restore the initial palette.
 Back up all data first. The installer needs a 16 GiB or larger internal disk
 and creates a 512 MiB EFI partition plus an unencrypted ext4 root.
 It does not preserve existing partitions or provide rollback.
+Connect AC power and press Enter to retry if prompted. A retry after
+final confirmation may start erasing the disk immediately.
+The image includes Debian non-free-firmware for Intel Wi-Fi, Bluetooth,
+Intel graphics and NVIDIA graphics. NetworkManager uses wpasupplicant.
+BlueZ is enabled. Verify the real radios and graphics on the live desktop.
 The third GRUB entry appears only on x86-64 UEFI. It starts a separate
 console service. Neither of the two live entries starts that service.
 It checks the medium, shows internal disks and existing partitions and
@@ -50,6 +55,13 @@ a temporary NVMe image. No host device is passed through. It first tests
 refusal without a target, then cancellation and installation. It detaches
 the medium and uses fresh UEFI variables for each cold boot. Passwords
 are generated for the disposable guest only.
+
+For laptop testing, install acpica-tools in the test environment and add
+`--power` to the check-install.py command. The test compiles a virtual
+battery and charger description for QEMU. It checks cancellation while
+unplugged, recovery after connecting power, and a second loss of power
+at final confirmation. Reconnecting and retrying must recheck the target
+before installation. No test switch is included in the installer.
 
 ## Build on Debian 13 amd64
 

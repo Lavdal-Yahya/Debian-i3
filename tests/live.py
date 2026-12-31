@@ -91,3 +91,34 @@ for update in (dict(name="nvme0n1p1"), dict(type="part"), dict(name="../sda"),
 assert "systemd.unit=magicbook-install.service" in (root/"tools/live/grub.cfg").read_text()
 assert "systemd.unit=" not in (root/"tools/live/grub.cfg").read_text().split("if [")[0]
 print("PASS installer target exclusions and explicit menu opt-in")
+
+from unittest.mock import patch
+ready = installer["power_ready"]
+with tempfile.TemporaryDirectory() as tmp:
+    supplies = Path(tmp)
+    assert ready(supplies)
+    battery = supplies/"BAT1"
+    battery.mkdir()
+    (battery/"type").write_text("Battery\n")
+    assert not ready(supplies)
+    ac = supplies/"ACAD"
+    ac.mkdir()
+    (ac/"type").write_text("Mains\n")
+    assert not ready(supplies)
+    (ac/"online").write_text("0\n")
+    assert not ready(supplies)
+    (ac/"online").write_text("1\n")
+    assert ready(supplies)
+    (ac/"scope").write_text("Device\n")
+    assert not ready(supplies)
+    (ac/"scope").write_text("System\n")
+    (ac/"type").write_text("USB_PD\n")
+    assert ready(supplies)
+wait_power = installer["wait_for_power"]
+with patch.dict(wait_power.__globals__, power_ready=iter([False, False, True]).__next__,
+                step=lambda *_: None), patch("builtins.input", side_effect=["", ""]):
+    assert wait_power()
+with patch.dict(wait_power.__globals__, power_ready=lambda: False, step=lambda *_: None), \
+        patch("builtins.input", return_value="q"):
+    assert not wait_power()
+print("PASS battery, charger, missing status, device scope, retry and cancellation")

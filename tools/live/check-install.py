@@ -1,5 +1,6 @@
 #!/usr/bin/python3
 """Exercise the actual EFI menu on a new disposable raw NVMe. No host disks."""
+import argparse
 import re
 import os
 from pathlib import Path
@@ -10,12 +11,18 @@ import subprocess as sp
 import tempfile
 import time
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--power", action="store_true", help="Simulate battery and charger with iasl")
+simulate = parser.parse_args().power
+asl = Path(__file__).resolve().with_name("test-power.asl")
 work = Path(os.environ["W"]).resolve()
 iso = work/"magicbook.iso"
 if not iso.is_file() or iso.is_symlink():
     raise RuntimeError("Expected a regular build ISO")
 out = Path(tempfile.mkdtemp(prefix="install-", dir=work))
 os.chdir(out)
+if simulate:
+    sp.run(["iasl", "-p", "power", asl], check=True)
 print(out, flush=True)
 disk = out/"test.raw"
 with disk.open("xb") as f:
@@ -43,6 +50,8 @@ def start(label, media=True, nvme=True):
     if nvme:
         args += ["-drive", "file=test.raw,if=none,id=disk,format=raw",
                  "-device", "nvme,drive=disk,serial=MBTEST0001,bootindex=2"]
+    if simulate and label in ("battery", "install"):
+        args += ["-parallel", "null", "-acpitable", "file=power.aml"]
     print("Boot", label, flush=True)
     vm = sp.Popen(args)
     monitor = socket.socket(socket.AF_UNIX)
@@ -58,6 +67,8 @@ def start(label, media=True, nvme=True):
         time.sleep(4.5)
         key("down")
         key("down")
+        if simulate and label in ("battery", "install"):
+            hmp("o /b 0x378 0")
         shot("menu")
         key("ret")
 
@@ -127,7 +138,22 @@ def setup(confirm):
     enter(password)
     wait("MB_INSTALL CONFIRM", 8)
     shot("warning")
+    if simulate and confirm:
+        before = disk.stat().st_mtime_ns
+        hmp("o /b 0x378 0")
     enter("ERASE nvme0n1" if confirm else "no")
+    if simulate and confirm:
+        end = time.monotonic() + 25
+        while Path("install.serial").read_text(errors="replace").count("MB_INSTALL POWER") < 2:
+            if disk.stat().st_mtime_ns != before or time.monotonic() > end:
+                raise RuntimeError("Expected a second power stop before writing")
+            time.sleep(.2)
+        shot("power-final")
+        if disk.stat().st_mtime_ns != before:
+            raise RuntimeError("Disk changed while on battery")
+        print("PASS charger loss after confirmation left disk unchanged", flush=True)
+        hmp("o /b 0x378 1")
+        key("ret")
     wait("MB_INSTALL DONE" if confirm else "MB_INSTALL CANCELLED", 450 if confirm else 10)
     shot("result")
     power()
@@ -161,6 +187,9 @@ def installed():
         else:
             enter("cat /home/tester/persistence")
             wait("durable")
+        enter("cd /usr/lib/firmware")
+        enter("test -s intel/ibt-17-16-1.sfi && test -s iwlwifi-9000-pu-b0-jf-b0-46.ucode && test -s nvidia/gp108/sec2/image.bin && echo FIRMWARE")
+        wait("FIRMWARE")
         enter("echo CHECKED")
         wait("CHECKED")
         log = Path(stage+".serial").read_text(errors="replace")
@@ -206,7 +235,20 @@ def test():
     setup(False)
     if before != disk.stat().st_mtime_ns:
         raise RuntimeError("Cancellation changed the disk")
+    if simulate:
+        start("battery")
+        wait("MB_INSTALL POWER")
+        shot("retry")
+        enter("q")
+        wait("MB_INSTALL CANCELLED")
+        power()
+        if before != disk.stat().st_mtime_ns:
+            raise RuntimeError("Battery cancellation changed the disk")
     start("install")
+    if simulate:
+        wait("MB_INSTALL POWER")
+        hmp("o /b 0x378 1")
+        key("ret")
     setup(True)
     installed()
 

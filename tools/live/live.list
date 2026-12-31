@@ -99,3 +99,8 @@ grub-efi-amd64-bin
 dosfstools
 e2fsprogs
 fdisk
+firmware-iwlwifi
+firmware-nvidia-graphics
+firmware-intel-graphics
+bluez
+wpasupplicant

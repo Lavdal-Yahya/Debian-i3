@@ -116,10 +116,34 @@ def guard():
                 "-t", "squashfs", "-O", "ro"), "Missing live root")
     require((MEDIA/"live/build.json").read_bytes() ==
             Path("/usr/share/magicbook/build.json").read_bytes(), "Wrong live medium")
-    power = Path("/sys/class/power_supply")
-    if list(power.glob("BAT*")):
-        require(any(p.read_text().strip() == "1" for p in power.glob("*/online")),
-                "Connect AC power before installing")
+
+
+def power_ready(power=Path("/sys/class/power_supply")):
+    """Ignore peripheral batteries and chargers reporting offline."""
+    try:
+        supplies = list(power.iterdir())
+        battery = False
+        mains = False
+        for device in supplies:
+            kind = (device/"type").read_text().strip()
+            scope = device/"scope"
+            if scope.exists() and scope.read_text().strip() == "Device":
+                continue
+            if kind == "Battery" or device.name.startswith("BAT"):
+                battery = True
+            elif kind == "Mains" or kind.startswith("USB"):
+                mains |= (device/"online").read_text().strip() == "1"
+        return not battery or mains
+    except OSError:
+        return False
+
+
+def wait_for_power():
+    while not power_ready():
+        step("POWER", "AC power unavailable. No disk changes have been made.")
+        if input("Connect the charger and press Enter to retry, or type q to cancel: ").strip():
+            return False
+    return True
 
 
 def partition(disk):
@@ -216,6 +240,8 @@ def install(disk, user, password):
 
 def main():
     guard()
+    if not wait_for_power():
+        return
     print("\033[2J\033[HMagicBook Linux  |  Install to disk  |  UEFI amd64\n")
     print("This replaces an entire disk. No dual boot, encryption or rollback.")
     print("Unplug other storage. Back up your data first. Ctrl+C cancels before erase.")
@@ -244,8 +270,13 @@ def main():
          f"Type exactly {phrase} to install. Anything else cancels.")
     if input("> ") != phrase:
         return
-    guard()
-    require(inventory().get(name) == d, "Disk identity or usage changed")
+    while True:
+        guard()
+        require(inventory().get(name) == d, "Disk identity or usage changed")
+        if power_ready():
+            break
+        if not wait_for_power():
+            return
     signal.signal(signal.SIGINT, signal.SIG_IGN)
     install(d, user, password)
     return True

@@ -56,7 +56,7 @@ autologin-session=i3
 user-session=i3
 allow-guest=false
 LIGHTDM
-systemctl enable lightdm NetworkManager zramswap.service tlp.service
+systemctl enable bluetooth lightdm NetworkManager zramswap.service tlp.service
 systemctl set-default graphical.target
 runuser -u live -- /usr/bin/i3 -C -c /home/live/.config/i3/config
 runuser -u live -- /usr/bin/magicbook drift
@@ -76,4 +76,8 @@ ln -s /etc/machine-id /var/lib/dbus/machine-id
 rm -f /root/.bash_history /etc/resolv.conf
 ln -s /run/NetworkManager/resolv.conf /etc/resolv.conf
 find /var/log -type f -exec truncate -s 0 {} +
+for blob in iwlwifi-9000-pu-b0-jf-b0-46.ucode intel/ibt-17-16-1.{sfi,ddc} nvidia/gp108/sec2/{desc,image,sig}.bin; do
+    test -s "/usr/lib/firmware/$blob"
+done
+echo MB_FIRMWARE_VERIFIED
 echo MB_CONFIGURED
