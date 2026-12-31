@@ -23,7 +23,7 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
     sp.run(["xorriso","-osirrox","on","-indev","magicbook.iso","-extract","/",dest],
            check=True, stdout=sp.DEVNULL)
     sp.run(["sha256sum","-c","SHA256SUMS"],check=True,cwd=dest)
-    files = ["live/vmlinuz","live/initrd.img","live/filesystem.squashfs","boot/grub/grub.cfg",
+    files = ["installer.py","live/vmlinuz","live/initrd.img","live/filesystem.squashfs","boot/grub/grub.cfg",
              "live/packages.tsv","live/build.json","EFI/BOOT/BOOTX64.EFI"]
     for name in files:
         def digest(path):
@@ -65,6 +65,7 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
         if any(marker and marker.encode() in payload for marker in markers):
             raise RuntimeError(f"Private build identity in {item.name}")
 
+    verify_file(work/"staging/magicbook-install.service", Path("etc/systemd/system/magicbook-install.service"))
     profile = work/"staging/profile"
     for item in profile.rglob("*"):
         if item.is_file():

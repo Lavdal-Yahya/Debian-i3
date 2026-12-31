@@ -1,0 +1,19 @@
+[Unit]
+Description=MagicBook offline disk installer
+ConditionKernelCommandLine=boot=live
+ConditionKernelCommandLine=systemd.unit=magicbook-install.service
+ConditionPathExists=/run/live/medium/installer.py
+Conflicts=getty@tty1.service display-manager.service
+After=systemd-udev-trigger.service
+
+[Service]
+Type=idle
+Environment=TERM=linux
+ExecStart=/usr/bin/python3 -IB /run/live/medium/installer.py
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+PrivateMounts=yes

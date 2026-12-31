@@ -74,7 +74,10 @@ def fetch(record):
 phase = sys.argv[1:]
 if phase not in ([], ["--tools"], ["--live"]):
     raise SystemExit("Expected --tools or --live")
-tools = [r for r in wanted.values() if r["group"] == "build" or r["name"].startswith("squashfs-tools_")]
+# The guest installer also needs several host image-building tools.
+# The "live" classification sends these to the VM. Extract them locally too.
+shared = ("squashfs-tools_", "grub-common_", "grub-efi-amd64-bin_", "dosfstools_")
+tools = [r for r in wanted.values() if r["group"] == "build" or r["name"].startswith(shared)]
 records = tools if phase == ["--tools"] else list(wanted.values())
 with ThreadPoolExecutor(8) as pool:
     list(pool.map(fetch, records))

@@ -77,3 +77,17 @@ for bad in (retry + marker, pivot + retry + marker, retry + pivot,
         continue
     raise AssertionError("Unresolved or unrelated busy device accepted")
 print("PASS distinguish pre-pivot live retries from final shutdown errors")
+
+installer = runpy.run_path(str(root/"tools/live/installer.py"))
+eligible = installer["eligible"]
+disk = dict(name="nvme0n1", size=18*1024**3, serial="TEST01", type="disk", tran="nvme",
+            rm=False, hotplug=False, ro=False, mountpoints=[])
+assert eligible(disk, "sda")
+assert not eligible(disk, "nvme0n1")
+for update in (dict(name="nvme0n1p1"), dict(type="part"), dict(name="../sda"),
+               dict(tran="usb"), dict(rm=True), dict(serial=None), dict(ro=True),
+               dict(mountpoints=["/"]), dict(size=1024), dict(hotplug=True)):
+    assert not eligible(dict(disk, **update), "sda"), update
+assert "systemd.unit=magicbook-install.service" in (root/"tools/live/grub.cfg").read_text()
+assert "systemd.unit=" not in (root/"tools/live/grub.cfg").read_text().split("if [")[0]
+print("PASS installer target exclusions and explicit menu opt-in")

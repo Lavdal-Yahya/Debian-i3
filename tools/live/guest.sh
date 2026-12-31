@@ -62,6 +62,7 @@ runuser -u live -- /usr/bin/i3 -C -c /home/live/.config/i3/config
 runuser -u live -- /usr/bin/magicbook drift
 runuser -u live -- /usr/bin/magicbook check
 runuser -u live -- /usr/bin/magicbook theme list
+install -Dm644 /build/magicbook-install.service /etc/systemd/system/magicbook-install.service
 install -Dm755 /build/live-bottom /etc/initramfs-tools/scripts/init-bottom/magicbook-live
 install -Dm755 /build/live-shutdown /usr/lib/magicbook/live-shutdown
 update-initramfs -u -k all

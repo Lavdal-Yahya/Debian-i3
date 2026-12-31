@@ -15,6 +15,7 @@ grep -qx 'scripts/live' logs/initrd
 grep -qx 'scripts/init-bottom/magicbook-live' logs/initrd
 cp build.json iso/live/
 cp "$here/grub.cfg" iso/boot/grub/
+cp "$here/installer.py" iso/
 cat >early.cfg <<'GRUB'
 search --no-floppy --file --set=root /live/filesystem.squashfs
 set prefix=($root)/boot/grub
@@ -28,7 +29,7 @@ truncate -s 8M esp.img
 mformat -i esp.img -v MBLIVE ::
 mmd -i esp.img ::/EFI ::/EFI/BOOT
 mcopy -i esp.img iso/EFI/BOOT/BOOTX64.EFI ::/EFI/BOOT/
-(cd iso && sha256sum live/* boot/grub/grub.cfg EFI/BOOT/BOOTX64.EFI > SHA256SUMS)
+(cd iso && sha256sum installer.py live/* boot/grub/grub.cfg EFI/BOOT/BOOTX64.EFI > SHA256SUMS)
 xorriso -as mkisofs -r -J -V MAGICBOOK_LIVE -o magicbook.iso \
   --grub2-mbr "$grubdir/i386-pc/boot_hybrid.img" \
   -partition_offset 16 -appended_part_as_gpt -append_partition 2 0xef esp.img \

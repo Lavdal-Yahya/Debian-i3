@@ -58,7 +58,7 @@ bash "$here/package.sh"
 if [[ -n ${MB_PREVIOUS_CORE:-} ]]; then
     cp -- "$MB_PREVIOUS_CORE" staging/previous.deb
     case $(sha256sum staging/previous.deb | cut -d' ' -f1) in
-        043fb676c4dd97ebed72042a25083baa316d200059909a0e2928ddbfa4ef435f|0fd508b08cfa79ab0e4311c4ee19ec71bf2cae863492f9fa6e6e5ad5d04db7a7) ;;
+        043fb676c4dd97ebed72042a25083baa316d200059909a0e2928ddbfa4ef435f|0fd508b08cfa79ab0e4311c4ee19ec71bf2cae863492f9fa6e6e5ad5d04db7a7|9c12fdd1b831931774ffc7ef4a8cb7cff301548e0f5295956e0fa92cf969d758) ;;
         *) echo "Unrecognized previous core" >&2; exit 1 ;;
     esac
 fi

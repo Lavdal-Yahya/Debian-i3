@@ -1,9 +1,9 @@
 # MagicBook Live · private amd64 prototype
 
 Application work is paused while the private live image is being validated.
-Keep the image offline and use it in a disposable VM. There is no partitioner,
-installer, persistence layer for user data, signed update feed or Secure Boot
-support. The image uses Debian 13, the Debian live-boot overlay, Xorg, LightDM,
+Use a disposable VM first. Live4 includes an offline whole-disk UEFI installer.
+The default live session remains nonpersistent. Secure Boot and a signed
+MagicBook update feed are unsupported. The image uses Debian 13, the Debian live-boot overlay, Xorg, LightDM,
 i3, XRender Picom, PipeWire, NetworkManager, Thunar, Xfce Terminal and Firefox ESR.
 It includes the Rust Control Center, palette manager, diagnostics and battery
 filter. MagicBook Files is a separate experimental package. VS Code is absent.
@@ -23,6 +23,33 @@ Super+M opens the Control Center. Super+K lists shortcuts, Super+T selects
 a palette, Super+Enter opens Xfce Terminal and Super+E opens Thunar.
 Super+Ctrl+E opens MagicBook Files. Super+Escape opens the power menu. Super+Delete toggles keep-awake.
 The default is Muted Gold. The theme picker can restore the initial palette.
+
+## Install and test in a disposable VM
+
+Back up all data first. The installer needs a 16 GiB or larger internal disk
+and creates a 512 MiB EFI partition plus an unencrypted ext4 root.
+It does not preserve existing partitions or provide rollback.
+The third GRUB entry appears only on x86-64 UEFI. It starts a separate
+console service. Neither of the two live entries starts that service.
+It checks the medium, shows internal disks and existing partitions and
+asks for a new local administrator before the destructive confirmation.
+The program extracts the immutable SquashFS rather than copying any changes
+made in a running live session. The installed boot uses the fallback EFI
+path and does not create a motherboard boot entry.
+
+Run the following inside the same environment as the boot checks below.
+Reserve 18 GiB for a disposable blank disk. This test creates a new private
+directory, prints its location, and leaves the guest disk there for review.
+
+```sh
+python3 -IB tools/live/check-install.py
+```
+
+The harness uses QEMU's emulated keyboard, a read-only virtual USB and
+a temporary NVMe image. No host device is passed through. It first tests
+refusal without a target, then cancellation and installation. It detaches
+the medium and uses fresh UEFI variables for each cold boot. Passwords
+are generated for the disposable guest only.
 
 ## Build on Debian 13 amd64
 
@@ -138,7 +165,7 @@ circular checksum. Preserve the exact indexes and Cargo lockfiles for review.
 `MB_DEB_CACHE` can name an existing local download directory. Every reused
 archive is copied and checked against fresh authenticated SHA-256 metadata.
 To exercise an upgrade, set `MB_PREVIOUS_CORE` to the
-previous core deb. Only the recorded live1 and live2 SHA-256 values are accepted. The
+previous core deb. Only the recorded live1, live2 and live3 SHA-256 values are accepted. The
 offline builder tests purge and reinstall before creating the disposable user.
 Binary dependencies come from dpkg-shlibdeps on a compatible Debian 13 host
 and explicit runtime tool lists. Check the target transaction in the VM.

@@ -3,8 +3,9 @@
 An experimental Debian 13 desktop based on i3, with a Rust Control Center,
 a file manager and tools to build an amd64 live image.
 
-**The live image has no disk installer or persistence.** Boot it in a disposable
-VM first. The setup scripts configure an existing Debian installation.
+**Live4 has a separate UEFI installer that erases an entire disk.**
+Use a disposable VM first. The default live desktop remains nonpersistent.
+Secure Boot, dual boot and disk encryption are unsupported. The setup scripts configure an existing Debian installation.
 Review the [safety guide](SAFETY.md) before applying any profile.
 
 - [Build and boot the prototype](tools/live/README.md)

@@ -8,7 +8,7 @@ import shutil
 import subprocess as sp
 w = Path(os.environ["W"]).resolve()
 stage = w/"staging"
-for name in ("live-bottom", "live-shutdown"):
+for name in ("live-bottom", "live-shutdown", "magicbook-install.service"):
     shutil.copyfile(Path(__file__).with_name(name), stage/name)
 (stage/"debs").mkdir()
 (stage/"lists").mkdir()

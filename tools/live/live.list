@@ -93,3 +93,9 @@ tlp
 libgtk-4-1
 gvfs
 gvfs-backends
+sudo
+grub2-common
+grub-efi-amd64-bin
+dosfstools
+e2fsprogs
+fdisk

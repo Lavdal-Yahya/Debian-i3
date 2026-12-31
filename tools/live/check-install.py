@@ -1,0 +1,224 @@
+#!/usr/bin/python3
+"""Exercise the actual EFI menu on a new disposable raw NVMe. No host disks."""
+import re
+import os
+from pathlib import Path
+import secrets
+import shutil
+import socket
+import subprocess as sp
+import tempfile
+import time
+
+work = Path(os.environ["W"]).resolve()
+iso = work/"magicbook.iso"
+if not iso.is_file() or iso.is_symlink():
+    raise RuntimeError("Expected a regular build ISO")
+out = Path(tempfile.mkdtemp(prefix="install-", dir=work))
+os.chdir(out)
+print(out, flush=True)
+disk = out/"test.raw"
+with disk.open("xb") as f:
+    f.truncate(18 * 1024**3)
+    f.write(b"preserve until confirmed")
+password = secrets.token_hex(10)
+firmware = work/"tools/usr/share/OVMF"
+os.environ["QEMU_MODULE_DIR"] = str(work/"tools/usr/lib/x86_64-linux-gnu/qemu")
+
+
+def start(label, media=True, nvme=True):
+    global vm, monitor, stage
+    stage = label
+    shutil.copyfile(firmware/"OVMF_VARS_4M.fd", "vars.fd")
+    args = ["qemu-system-x86_64", "-machine", "pc,accel=kvm", "-cpu", "host", "-m", "2304",
+            "-smp", "2", "-nodefaults", "-no-reboot", "-nic", "none", "-display", "none",
+            "-device", "VGA", "-L", str(work/"tools/usr/share/seabios"), "-L", str(work/"tools/usr/share/qemu"),
+            "-drive", f"if=pflash,format=raw,readonly=on,file={firmware}/OVMF_CODE_4M.fd",
+            "-drive", "if=pflash,format=raw,file=vars.fd",
+            "-monitor", "unix:hmp,server=on,wait=off", "-serial", f"file:{label}.serial"]
+    if media:
+        args += ["-device", "qemu-xhci,id=xhci", "-drive",
+                 f"file={iso},if=none,id=stick,readonly=on,format=raw",
+                 "-device", "usb-storage,bus=xhci.0,drive=stick,removable=on,bootindex=1"]
+    if nvme:
+        args += ["-drive", "file=test.raw,if=none,id=disk,format=raw",
+                 "-device", "nvme,drive=disk,serial=MBTEST0001,bootindex=2"]
+    print("Boot", label, flush=True)
+    vm = sp.Popen(args)
+    monitor = socket.socket(socket.AF_UNIX)
+    monitor.settimeout(8)
+    for _ in range(100):
+        try:
+            monitor.connect("hmp")
+            break
+        except (ConnectionRefusedError, FileNotFoundError):
+            time.sleep(.1)
+    hmp("")
+    if media:
+        time.sleep(4.5)
+        key("down")
+        key("down")
+        shot("menu")
+        key("ret")
+
+
+def hmp(cmd):
+    if cmd:
+        monitor.sendall((cmd+"\n").encode())
+    buf = b""
+    while b"(qemu) " not in buf:
+        chunk = monitor.recv(4096)
+        if not chunk:
+            raise RuntimeError("QEMU disconnected")
+        buf += chunk
+    if b"invalid" in buf.lower() or b"unknown key" in buf.lower():
+        raise RuntimeError("QEMU input error")
+
+
+def shot(name):
+    time.sleep(.3)
+    hmp(f"screendump {stage}-{name}.png -f png")
+
+
+def key(k):
+    hmp("sendkey "+k+" 45")
+    time.sleep(.085)
+
+
+def enter(text):
+    for ch in text:
+        key({" ": "spc", "-":"minus", "/":"slash", ".":"dot", "_":"shift-minus",
+             "&":"shift-7", ">":"shift-dot", ";":"semicolon", "'":"apostrophe", "=":"equal",
+             "|":"shift-backslash", "+":"shift-equal", ":":"shift-semicolon"}.get(
+                 ch, "shift-"+ch.lower() if ch.isupper() else ch))
+    key("ret")
+    time.sleep(.35)
+
+
+def wait(text, timeout=100):
+    end = time.monotonic()+timeout
+    while time.monotonic()<end and vm.poll() is None:
+        log = Path(stage+".serial").read_text(errors="replace")
+        if text in log:
+            print(stage, text, flush=True)
+            return
+        if "MB_INSTALL ERROR" in log:
+            break
+        time.sleep(.4)
+    raise RuntimeError("Did not reach "+text)
+
+
+def power():
+    key("ret")
+    if vm.wait(timeout=60):
+        raise RuntimeError("Shutdown failed")
+    monitor.close()
+
+
+def setup(confirm):
+    wait("MB_INSTALL SELECT")
+    shot("select")
+    enter("nvme0n1")
+    wait("MB_INSTALL LOGIN")
+    enter("tester")
+    wait("MB_INSTALL PASSWORD")
+    time.sleep(.5)
+    enter(password)
+    enter(password)
+    wait("MB_INSTALL CONFIRM", 8)
+    shot("warning")
+    enter("ERASE nvme0n1" if confirm else "no")
+    wait("MB_INSTALL DONE" if confirm else "MB_INSTALL CANCELLED", 450 if confirm else 10)
+    shot("result")
+    power()
+
+
+def installed():
+    for label in ("first", "second"):
+        start(label, media=False)
+        time.sleep(24)
+        shot("greeter")
+        key("ctrl-alt-f3")
+        time.sleep(3)
+        enter("tester")
+        time.sleep(1)
+        enter(password)
+        time.sleep(2)
+        shot("login")
+        enter("sudo -s")
+        time.sleep(1)
+        enter(password)
+        time.sleep(1)
+        enter("exec >/dev/ttyS0")
+        enter("echo ADMIN")
+        wait("ADMIN", 7)
+        enter("id; findmnt -n /; findmnt -n /boot/efi; cat /proc/cmdline")
+        enter("cat /etc/machine-id; systemctl --no-pager --failed --no-legend; dpkg --audit")
+        enter("getent passwd tester; passwd -S root; ls /home; cat /etc/fstab")
+        enter("runuser -u tester -- magicbook drift")
+        if label == "first":
+            enter("echo durable > /home/tester/persistence")
+        else:
+            enter("cat /home/tester/persistence")
+            wait("durable")
+        enter("echo CHECKED")
+        wait("CHECKED")
+        log = Path(stage+".serial").read_text(errors="replace")
+        for pattern in ("uid=0", "/dev/nvme0n1p2", "/dev/nvme0n1p1", "ext4", "root L",
+                        "tester:x:1000", "17 results, 0 warning(s), 0 error(s)."):
+            if pattern not in log:
+                raise RuntimeError("Missing installed evidence: "+pattern)
+        if "boot=live" in log or "overlay" in log:
+            raise RuntimeError("Live root still active")
+        machine = re.search(r"(?m)^[0-9a-f]{32}$", log)
+        if not machine or (label == "second" and machine[0] != identity):
+            raise RuntimeError("Missing or unstable machine ID")
+        identity = machine[0]
+        key("ctrl-alt-f7")
+        time.sleep(1)
+        key("ctrl-a")
+        enter("tester")
+        time.sleep(1)
+        enter(password)
+        time.sleep(9)
+        shot("desktop")
+        key("meta_l-ret")
+        time.sleep(2)
+        shot("terminal")
+        key("ctrl-alt-f3")
+        time.sleep(1)
+        enter("pgrep -u tester -x i3 && pgrep -u tester -x picom && echo DESKTOP")
+        wait("DESKTOP", 8)
+        enter("systemctl poweroff")
+        if vm.wait(timeout=50):
+            raise RuntimeError("Installed poweroff failed")
+        monitor.close()
+    print("PASS independent cold boots, persistence, administrator, desktop and shutdown")
+
+
+def test():
+    start("empty", nvme=False)
+    wait("MB_INSTALL NO_DISK")
+    shot("refusal")
+    power()
+    start("cancel")
+    before = disk.stat().st_mtime_ns
+    setup(False)
+    if before != disk.stat().st_mtime_ns:
+        raise RuntimeError("Cancellation changed the disk")
+    start("install")
+    setup(True)
+    installed()
+
+
+if __name__ == "__main__":
+    vm = None
+    try:
+        test()
+    finally:
+        if vm and vm.poll() is None:
+            try:
+                shot("failure")
+            finally:
+                vm.terminate()
+                vm.wait(timeout=10)
