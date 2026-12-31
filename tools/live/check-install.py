@@ -28,7 +28,7 @@ disk = out/"test.raw"
 with disk.open("xb") as f:
     f.truncate(18 * 1024**3)
     f.write(b"preserve until confirmed")
-password = secrets.token_hex(10)
+password = secrets.token_hex(4)
 firmware = work/"tools/usr/share/OVMF"
 os.environ["QEMU_MODULE_DIR"] = str(work/"tools/usr/lib/x86_64-linux-gnu/qemu")
 
@@ -106,11 +106,11 @@ def enter(text):
     time.sleep(.35)
 
 
-def wait(text, timeout=100):
+def wait(text, timeout=100, count=1):
     end = time.monotonic()+timeout
     while time.monotonic()<end and vm.poll() is None:
         log = Path(stage+".serial").read_text(errors="replace")
-        if text in log:
+        if log.count(text) >= count:
             print(stage, text, flush=True)
             return
         if "MB_INSTALL ERROR" in log:
@@ -129,32 +129,61 @@ def power():
 def setup(confirm):
     wait("MB_INSTALL SELECT")
     shot("select")
-    enter("nvme0n1")
+    key("ret")
+    if simulate and confirm:
+        wait("MB_INSTALL POWER")
+        hmp("o /b 0x378 1")
+        key("ret")
     wait("MB_INSTALL LOGIN")
     enter("tester")
     wait("MB_INSTALL PASSWORD")
-    time.sleep(.5)
+    if not confirm:
+        enter("short")
+        wait("MB_INSTALL INVALID_PASSWORD", 6)
+        enter(password)
+        enter("mismatch9")
+        wait("MB_INSTALL MISMATCH", 6)
+        shot("mismatch")
     enter(password)
     enter(password)
+    wait("MB_INSTALL REVIEW", 8)
+    shot("review")
+    key("ret")
     wait("MB_INSTALL CONFIRM", 8)
     shot("warning")
-    if simulate and confirm:
+    if not confirm:
+        key("ret")  # Cancel is the default.
+        wait("MB_INSTALL CANCELLED", 5)
+        wait("MB_INSTALL REVIEW", 5, 2)
+        shot("returned")
+        key("ret")
+        wait("MB_INSTALL CONFIRM", 5, 2)
+        key("esc")
+        wait("MB_INSTALL REVIEW", 5, 3)
+        key("up")
+        power()
+        return
+    if simulate:
         before = disk.stat().st_mtime_ns
         hmp("o /b 0x378 0")
-    enter("ERASE nvme0n1" if confirm else "no")
-    if simulate and confirm:
-        end = time.monotonic() + 25
-        while Path("install.serial").read_text(errors="replace").count("MB_INSTALL POWER") < 2:
-            if disk.stat().st_mtime_ns != before or time.monotonic() > end:
-                raise RuntimeError("Expected a second power stop before writing")
-            time.sleep(.2)
+    key("right")
+    key("ret")
+    if simulate:
+        wait("MB_INSTALL POWER", 25, 2)
         shot("power-final")
         if disk.stat().st_mtime_ns != before:
             raise RuntimeError("Disk changed while on battery")
-        print("PASS charger loss after confirmation left disk unchanged", flush=True)
         hmp("o /b 0x378 1")
         key("ret")
-    wait("MB_INSTALL DONE" if confirm else "MB_INSTALL CANCELLED", 450 if confirm else 10)
+        wait("MB_INSTALL REVIEW", 10, 2)
+        if disk.stat().st_mtime_ns != before:
+            raise RuntimeError("Power retry bypassed confirmation")
+        key("ret")
+        wait("MB_INSTALL CONFIRM", 8, 2)
+        key("right")
+        shot("yes")
+        key("ret")
+    wait("MB_INSTALL DONE", 450)
     shot("result")
     power()
 
@@ -229,6 +258,7 @@ def test():
     start("empty", nvme=False)
     wait("MB_INSTALL NO_DISK")
     shot("refusal")
+    key("down")
     power()
     start("cancel")
     before = disk.stat().st_mtime_ns
@@ -237,18 +267,17 @@ def test():
         raise RuntimeError("Cancellation changed the disk")
     if simulate:
         start("battery")
+        wait("MB_INSTALL SELECT")
+        key("ret")
         wait("MB_INSTALL POWER")
         shot("retry")
-        enter("q")
-        wait("MB_INSTALL CANCELLED")
+        key("esc")
+        wait("MB_INSTALL SELECT", 12, 2)
+        key("up")
         power()
         if before != disk.stat().st_mtime_ns:
             raise RuntimeError("Battery cancellation changed the disk")
     start("install")
-    if simulate:
-        wait("MB_INSTALL POWER")
-        hmp("o /b 0x378 1")
-        key("ret")
     setup(True)
     installed()
 

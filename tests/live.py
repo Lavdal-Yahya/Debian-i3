@@ -114,11 +114,39 @@ with tempfile.TemporaryDirectory() as tmp:
     (ac/"scope").write_text("System\n")
     (ac/"type").write_text("USB_PD\n")
     assert ready(supplies)
-wait_power = installer["wait_for_power"]
-with patch.dict(wait_power.__globals__, power_ready=iter([False, False, True]).__next__,
-                step=lambda *_: None), patch("builtins.input", side_effect=["", ""]):
-    assert wait_power()
-with patch.dict(wait_power.__globals__, power_ready=lambda: False, step=lambda *_: None), \
-        patch("builtins.input", return_value="q"):
-    assert not wait_power()
-print("PASS battery, charger, missing status, device scope, retry and cancellation")
+from unittest.mock import Mock
+Wizard = installer["Wizard"]
+ui = object.__new__(Wizard)
+ui.menu = Mock(side_effect=[0, 0, None])
+with patch.dict(Wizard.power.__globals__, power_ready=iter([False, False, True, False]).__next__,
+                step=lambda *_: None):
+    assert ui.power()
+    assert not ui.power()
+check = installer["valid_password"]
+assert check("12345678") and check("x"*128)
+for bad in ("", "1234567", " "*10, "a:b123456", "x"*129, "12345678\n"):
+    assert not check(bad)
+assert not installer["valid_login"]("root")
+assert not installer["valid_login"]("not a login")
+with patch("curses.flushinp"), patch.dict(Wizard.confirm.__globals__, step=lambda *_: None):
+    ui.menu = Mock(side_effect=[None, 0, 1])
+    target = dict(disk, model="Test NVMe")
+    assert not ui.confirm(target)
+    assert not ui.confirm(target)
+    assert ui.confirm(target)
+print("PASS charger retry, back, password bounds, account validation and explicit Yes")
+
+# Simulate a device swap after confirmation. Never call the real install backend.
+ui.screen = Mock()
+ui.page = Mock()
+ui.choose = Mock(side_effect=[target, False])
+ui.power = Mock(return_value=True)
+ui.account = Mock(return_value=("tester", "12345678"))
+ui.menu = Mock(return_value=0)
+ui.confirm = Mock(return_value=True)
+write = Mock()
+with patch.dict(Wizard.run.__globals__, guard=Mock(), step=Mock(), sp=Mock(), install=write,
+                inventory=lambda: {target["name"]: dict(target, serial="OTHER")}):
+    assert not ui.run()
+write.assert_not_called()
+print("PASS replaced target refused before writes")

@@ -1,7 +1,7 @@
 #!/usr/bin/python3 -IB
 """Interactive offline installation, only from the dedicated live UEFI boot."""
 import contextlib
-import getpass
+import curses
 import grp
 import json
 import os
@@ -11,7 +11,6 @@ import re
 import signal
 import subprocess as sp
 import tempfile
-import warnings
 
 MEDIA = Path("/run/live/medium")
 GIB = 1024 ** 3
@@ -28,14 +27,13 @@ def require(ok, reason):
 def run(*args, data=None):
     result = sp.run(args, input=data, text=True, stdout=sp.PIPE, stderr=sp.STDOUT)
     if result.returncode:
-        if data is None:
-            print(result.stdout[-1500:])
         raise RuntimeError(f"{args[0]} failed (status {result.returncode})")
     return result.stdout.strip()
 
 
-def step(code, message):
-    print("\n" + message, flush=True)
+def step(code, message=None):
+    if message:
+        wizard.progress(message)
     # Progress only, never passwords or account details.
     with contextlib.suppress(OSError):
         if Path("/dev/ttyS0").is_char_device() and Path("/sys/class/dmi/id/sys_vendor").read_text().strip() == "QEMU":
@@ -79,30 +77,6 @@ def inventory():
     return disks
 
 
-def user_input():
-    while True:
-        name = input("Administrator login (lowercase, e.g. alex): ")
-        if re.fullmatch("[a-z][a-z0-9_-]{0,30}", name):
-            try:
-                pwd.getpwnam(name)
-            except KeyError:
-                try:
-                    grp.getgrnam(name)
-                except KeyError:
-                    return name
-        print("Choose an unused login, starting with a letter.")
-
-
-def password_input():
-    while True:
-        password = getpass.getpass("New password (12+ characters, US keyboard): ")
-        if (12 <= len(password) <= 128 and password.isascii() and password.isprintable()
-                and password.strip() and ":" not in password
-                and getpass.getpass("Repeat password: ") == password):
-            return password
-        print("Use 12-128 matching printable ASCII characters without colon.")
-
-
 def guard():
     args = Path("/proc/cmdline").read_text().split()
     require(os.geteuid() == 0 and "boot=live" in args and UNIT in args
@@ -136,14 +110,6 @@ def power_ready(power=Path("/sys/class/power_supply")):
         return not battery or mains
     except OSError:
         return False
-
-
-def wait_for_power():
-    while not power_ready():
-        step("POWER", "AC power unavailable. No disk changes have been made.")
-        if input("Connect the charger and press Enter to retry, or type q to cancel: ").strip():
-            return False
-    return True
 
 
 def partition(disk):
@@ -238,66 +204,283 @@ def install(disk, user, password):
         run("sync", "-f", str(target/"boot/efi"))
 
 
-def main():
-    guard()
-    if not wait_for_power():
-        return
-    print("\033[2J\033[HMagicBook Linux  |  Install to disk  |  UEFI amd64\n")
-    print("This replaces an entire disk. No dual boot, encryption or rollback.")
-    print("Unplug other storage. Back up your data first. Ctrl+C cancels before erase.")
-    print("Installed defaults: English, US keyboard, UTC, i3. Minimum disk: 16 GiB.")
-    step("VERIFY", "Checking the installation medium...")
-    sp.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=MEDIA, check=True)
-    disks = inventory()
-    if not disks:
-        step("NO_DISK", "No eligible internal disk. USB, removable, busy or unidentified disks are excluded.")
-        return
-    for name, d in disks.items():
-        print(f"  /dev/{name}   {d['size']/GIB:.1f} GiB   {d['model']}   serial {d['serial']}")
-    step("SELECT", "Type the disk name without /dev/ or leave blank to cancel.")
-    name = input("Disk: ")
-    if name not in disks:
-        return
-    d = disks[name]
-    print(run("lsblk", "-o", "NAME,SIZE,FSTYPE,LABEL,MOUNTPOINTS", "/dev/"+name))
-    step("LOGIN", "Set up your account. Root stays locked.")
-    user = user_input()
-    step("PASSWORD", "Choose a unique password for login and sudo.")
-    password = password_input()
-    phrase = "ERASE " + name
-    step("CONFIRM", f"FINAL WARNING   /dev/{name}   {d['model']}   {d['serial']}\n"
-         "ALL data will be lost. 512 MiB EFI + remaining space ext4.\n"
-         f"Type exactly {phrase} to install. Anything else cancels.")
-    if input("> ") != phrase:
-        return
-    while True:
-        guard()
-        require(inventory().get(name) == d, "Disk identity or usage changed")
-        if power_ready():
-            break
-        if not wait_for_power():
-            return
-    signal.signal(signal.SIGINT, signal.SIG_IGN)
-    install(d, user, password)
+ENTER = (10, 13, curses.KEY_ENTER)
+BACK = 27
+
+
+def valid_login(name):
+    if not re.fullmatch("[a-z][a-z0-9_-]{0,30}", name):
+        return False
+    for lookup in (pwd.getpwnam, grp.getgrnam):
+        try:
+            lookup(name)
+            return False
+        except KeyError:
+            pass
     return True
 
 
+def valid_password(value):
+    return (8 <= len(value) <= 128 and value.isascii() and value.isprintable()
+            and bool(value.strip()) and ":" not in value)
+
+
+def disk_info(disk):
+    return [f"{disk['model']}   /dev/{disk['name']}",
+            f"{disk['size']/GIB:.1f} GiB   Serial {disk['serial']}"]
+
+
+class Wizard:
+    def __init__(self, screen):
+        self.screen = screen
+        self.writing = False
+        curses.curs_set(0)
+        curses.set_escdelay(120)
+        if curses.has_colors():
+            for n, (fg, bg) in enumerate(((6, 0), (0, 6), (3, 0), (7, 1)), 1):
+                curses.init_pair(n, fg, bg)
+
+    def line(self, y, text, style=0, x=4):
+        text = re.sub(r"[^ -~]", "?", text)
+        attr = curses.A_BOLD if style else 0
+        if style and curses.has_colors():
+            attr |= curses.color_pair(style)
+        elif style in (2, 4):
+            attr |= curses.A_REVERSE
+        self.screen.addnstr(self.top+y, self.left+x, text, self.width-x-2, attr)
+
+    def page(self, title, lines, hint="", danger=False):
+        h, w = self.screen.getmaxyx()
+        require(h >= 23 and w >= 76, "Use a console of at least 76 x 23")
+        self.width = min(w, 90)
+        self.left, self.top = (w-self.width)//2, (h-23)//2
+        self.screen.erase()
+        self.line(1, " MAGICBOOK LINUX     /     GUIDED INSTALLATION     /     UEFI ", 2)
+        self.line(3, title, 4 if danger else 1)
+        self.line(4, "-"*(self.width-8), 1)
+        for i, text in enumerate(lines):
+            self.line(6+i, text)
+        self.line(20, "-"*(self.width-8), 1)
+        self.line(21, hint, 1)
+
+    def menu(self, title, lines, choices, *, back=None, danger=False):
+        selected = 0
+        while True:
+            self.page(title, lines, "Arrows / Tab   Move     Enter   Select     Esc   Back", danger)
+            if danger:
+                for y in (5, 16):
+                    self.line(y, "+"+"-"*(self.width-6)+"+", 3, x=2)
+                for y in range(6, 16):
+                    self.line(y, "|", 3, x=2)
+                    self.screen.addch(self.top+y, self.left+self.width-3, "|")
+            start = max(0, selected - 5)
+            for i, label in enumerate(choices[start:start+6], start):
+                focused = i == selected
+                self.line(13+i-start, (">  " if focused else "   ")+label+"  ",
+                          (4 if danger and i else 2) if focused else 0)
+            if danger:
+                self.line(18, "Press Esc to return without changing the disk.", 3)
+            key = self.screen.getch()
+            if key in ENTER:
+                return selected
+            if key == BACK and len(choices) > 1:
+                return back
+            if key in (curses.KEY_DOWN, curses.KEY_RIGHT, 9):
+                selected = (selected+1) % len(choices)
+            if key in (curses.KEY_UP, curses.KEY_LEFT, curses.KEY_BTAB):
+                selected = (selected-1) % len(choices)
+
+    def field(self, title, lines, label, secret=False, error="", value=""):
+        while True:
+            self.page(title, lines, "Enter   Continue     Backspace   Delete     Esc   Back")
+            self.line(11, label, 1)
+            shown = "*"*len(value) if secret else value
+            self.line(13, "  "+shown[-55:]+"_  ", 2)
+            self.line(16, error, 3)
+            key = self.screen.getch()
+            if key == BACK:
+                return None
+            if key in ENTER:
+                return value
+            if key in (8, 127, curses.KEY_BACKSPACE):
+                value = value[:-1]
+            elif key == 21:
+                value = ""
+            elif 32 <= key <= 126 and len(value) < 129:
+                value += chr(key)
+
+    def account(self):
+        name, error = "", ""
+        while True:
+            step("LOGIN")
+            name = self.field("02   Administrator account",
+                              ["Choose a login for the desktop and sudo. Root stays locked.",
+                               "Start with a lowercase letter. Use a-z, 0-9, _ or -."],
+                              "Username", error=error, value=name)
+            if name is None:
+                return None
+            if not valid_login(name):
+                error = "Use an available login with 1 to 31 characters."
+                continue
+            error = ""
+            while True:
+                hints = [f"Administrator   {name}      Keyboard   US",
+                         "Use 8 to 128 printable ASCII characters, excluding colon.",
+                         "A longer, unique passphrase is recommended."]
+                step("PASSWORD")
+                password = self.field("02   Secure your account", hints, "Password", True, error)
+                if password is None:
+                    error = ""
+                    break
+                if not valid_password(password):
+                    error = "Use 8-128 characters. Avoid colons and space-only passwords."
+                    step("INVALID_PASSWORD")
+                    continue
+                repeat = self.field("02   Secure your account", hints, "Repeat password", True)
+                if repeat is None:
+                    error = ""
+                    continue
+                if repeat == password:
+                    return name, password
+                error = "Passwords did not match. Please enter both again."
+                step("MISMATCH")
+
+    def power(self):
+        while not power_ready():
+            step("POWER")
+            if self.menu("Connect the charger",
+                         ["AC power is unavailable. Your disk has not been changed.",
+                          "Plug in the charger and choose Retry to check again."],
+                         ["Retry", "Back"]) != 0:
+                return False
+        return True
+
+    def confirm(self, disk):
+        # Do not carry queued Enter presses or arrows into this dialog.
+        curses.flushinp()
+        step("CONFIRM")
+        return self.menu(" ERASE THIS ENTIRE DISK? ", [
+            *disk_info(disk), "", "All partitions, accounts and files on this disk will be lost.",
+            "This cannot be undone. Verify the serial and your backup."],
+            ["Cancel   /   Return to review", "Yes   /   Erase disk and install"],
+            danger=True) == 1
+
+    def progress(self, message):
+        self.page("04   Installing MagicBook Linux",
+                  [*disk_info(self.disk), "", message, "", "Keep power connected. Leave the USB inserted."],
+                  "Installation in progress")
+        self.screen.refresh()
+
+    def choose(self):
+        disks = list(inventory().values())
+        if not disks:
+            step("NO_DISK")
+            result = self.menu("No eligible internal disks",
+                ["USB, removable, mounted, busy or unidentified disks are excluded.",
+                 "The minimum capacity is 16 GiB. No disk changes were made."],
+                ["Scan again", "Power off"])
+            return False if result == 1 else None
+        step("SELECT")
+        options = [f"{d['model'][:22]}  {d['size']/GIB:.1f} GiB  {d['name']}  S/N ...{d['serial'][-8:]}"
+                   for d in disks]
+        result = self.menu("01   Choose an internal disk",
+            ["This installer replaces the entire selected disk.",
+             "No dual boot, encryption or rollback. Back up your data first.",
+             "Disconnect other drives. Confirm the serial on the review page."],
+            options+["Scan again", "Power off"])
+        if result is None or result == len(disks):
+            return None
+        if result > len(disks):
+            return False
+        return disks[result]
+
+    def run(self):
+        guard()
+        self.page("Checking installation media", ["Verifying the live image and installer..."])
+        self.screen.refresh()
+        step("VERIFY")
+        sp.run(["sha256sum", "--quiet", "-c", "SHA256SUMS"], cwd=MEDIA, check=True,
+               stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+        while True:
+            disk = self.choose()
+            if disk is False:
+                return False
+            if not disk or not self.power():
+                continue
+            account = self.account()
+            while account:
+                user, password = account
+                step("REVIEW")
+                result = self.menu("03   Review your installation", [
+                    *disk_info(disk), f"Administrator   {user}     Desktop   i3     Keyboard   US",
+                    "New layout      512 MiB EFI  +  remaining space ext4",
+                    "All existing partitions will be removed."],
+                    ["Continue to confirmation", "View current partitions",
+                     "Edit account", "Change disk", "Power off"])
+                if result == 4:
+                    return False
+                if result in (None, 3):
+                    break
+                if result == 2:
+                    account = self.account()
+                    continue
+                if result == 1:
+                    rows = run("lsblk", "-ln", "-o", "NAME,SIZE,FSTYPE,LABEL", "/dev/"+disk["name"]).splitlines()
+                    for start in range(0, len(rows), 9):
+                        self.page("Current layout", [*disk_info(disk), "", "DEVICE     SIZE   TYPE   LABEL",
+                                  *rows[start:start+9]], "Enter   Continue     Esc   Back")
+                        if self.screen.getch() == BACK:
+                            break
+                    continue
+                if not self.confirm(disk):
+                    step("CANCELLED")
+                    continue
+                guard()
+                if inventory().get(disk["name"]) != disk:
+                    step("CHANGED")
+                    self.menu("Disk changed", ["No data was written. Select the disk again."], ["Rescan"])
+                    break
+                if not power_ready():
+                    self.power()
+                    continue  # A power interruption invalidates consent.
+                signal.signal(signal.SIGINT, signal.SIG_IGN)
+                self.disk = disk
+                self.writing = True
+                install(disk, user, password)
+                return True
+
+
+def main(screen):
+    global wizard
+    wizard = Wizard(screen)
+    while True:
+        try:
+            done = wizard.run()
+        except (KeyboardInterrupt, EOFError):
+            continue
+        except Exception as error:
+            step("ERROR")
+            if wizard.writing:
+                wizard.menu("Installation stopped", [str(error), "",
+                            "Disk writes started. Do not assume this disk is bootable."], ["Power off"])
+                return
+            if wizard.menu("Could not start installation",
+                           [str(error), "No disk changes were made."], ["Retry", "Power off"]) == 1:
+                return
+            continue
+        if done:
+            step("DONE")
+            curses.flushinp()
+            wizard.menu("Installation complete", ["Choose Power off, then remove the USB.",
+                        "Start the laptop and sign in with your new account."], ["Power off"])
+        return
+
+
 if __name__ == "__main__":
-    # Never invoke a power action if launched manually on an installed OS.
     if os.geteuid() != 0 or UNIT not in Path("/proc/cmdline").read_text().split() or not os.isatty(0):
         raise SystemExit("Use the dedicated live installer menu entry")
-    warnings.simplefilter("error", getpass.GetPassWarning)
     os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
-    try:
-        if main():
-            step("DONE", "Installation complete. Power off, remove the medium, then boot the disk.")
-        else:
-            step("CANCELLED", "Cancelled. No disk changes.")
-    except (KeyboardInterrupt, EOFError):
-        step("CANCELLED", "Cancelled before erase.")
-    except Exception as error:
-        step("ERROR", f"Installation stopped: {error}. Do not assume the target is bootable.")
-    try:
-        input("Press Enter to power off. ")
-    finally:
-        sp.run(["systemctl", "--no-block", "poweroff"], check=True)
+    if os.ttyname(0) != "/dev/tty1" or "boot=live" not in Path("/proc/cmdline").read_text().split():
+        raise SystemExit("Use the installer console")
+    curses.wrapper(main)
+    sp.run(["systemctl", "--no-block", "poweroff"], check=True)

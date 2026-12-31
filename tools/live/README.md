@@ -1,7 +1,7 @@
 # MagicBook Live · private amd64 prototype
 
 Application work is paused while the private live image is being validated.
-Use a disposable VM first. Live5 includes an offline whole-disk UEFI installer.
+Use a disposable VM first. Live5.1 includes an offline whole-disk UEFI installer.
 The default live session remains nonpersistent. Secure Boot and a signed
 MagicBook update feed are unsupported. The image uses Debian 13, the Debian live-boot overlay, Xorg, LightDM,
 i3, XRender Picom, PipeWire, NetworkManager, Thunar, Xfce Terminal and Firefox ESR.
@@ -29,8 +29,11 @@ The default is Muted Gold. The theme picker can restore the initial palette.
 Back up all data first. The installer needs a 16 GiB or larger internal disk
 and creates a 512 MiB EFI partition plus an unencrypted ext4 root.
 It does not preserve existing partitions or provide rollback.
-Connect AC power and press Enter to retry if prompted. A retry after
-final confirmation may start erasing the disk immediately.
+Use the arrow keys and Enter to select a disk. Passwords must be 8 to 128
+printable ASCII characters and cannot contain a colon or consist only of spaces.
+Review the model, capacity and serial. Cancel and Esc return to review.
+Yes erases the whole disk. A power interruption before writes requires
+fresh confirmation after the charger is reconnected.
 The image includes Debian non-free-firmware for Intel Wi-Fi, Bluetooth,
 Intel graphics and NVIDIA graphics. NetworkManager uses wpasupplicant.
 BlueZ is enabled. Verify the real radios and graphics on the live desktop.
@@ -60,7 +63,7 @@ For laptop testing, install acpica-tools in the test environment and add
 `--power` to the check-install.py command. The test compiles a virtual
 battery and charger description for QEMU. It checks cancellation while
 unplugged, recovery after connecting power, and a second loss of power
-at final confirmation. Reconnecting and retrying must recheck the target
+at final confirmation. Reconnecting must return to review for fresh consent
 before installation. No test switch is included in the installer.
 
 ## Build on Debian 13 amd64
