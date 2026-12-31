@@ -34,9 +34,20 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not any(x in text for x in ("lazydocker", "lazyssh", "desktop-launch code",
                                        "intel_backlight", "--min-value=1200"))
     assert "set $filemanager thunar" in text and "bindsym $mod+e exec --no-startup-id $filemanager" in text
-    assert 'backend = "xrender"' in (home/".config/picom/picom.conf").read_text()
+    picom = (home/".config/picom/picom.conf").read_text()
+    assert picom == (root/"configs/picom/picom.conf").read_text()
+    assert 'backend = "glx";' in picom and 'vsync = true;' in picom
+    assert "Exec=/usr/local/bin/magicbook-picom" in (home/".config/autostart/picom.desktop").read_text()
+    for name, body in {"picom": 'echo "$*"', "glxinfo": 'echo "$RENDERER"'}.items():
+        executable = work/name
+        executable.write_text("#!/bin/sh\n"+body+"\n")
+        executable.chmod(0o755)
+    for renderer, expected in [("Accelerated: yes", ""), ("llvmpipe", "--backend xrender --no-vsync")]:
+        args = sp.check_output(["/bin/sh", work/"staging/magicbook-picom"],
+                               env={"PATH": str(work)+":/usr/bin", "RENDERER": renderer}, text=True)
+        assert args.strip() == expected
     assert not list(work.rglob("*charge.conf"))
-    print("PASS portable profile, Thunar, XRender and staged i3 syntax")
+    print("PASS portable profile, Thunar, GLX/VSync, software fallback and staged i3 syntax")
 
 import runpy
 make = runpy.run_path(str(root/"tools/live/identity.py"))["identity"]

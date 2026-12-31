@@ -4,11 +4,15 @@ Application work is paused while the private live image is being validated.
 Use a disposable VM first. Live5.1 includes an offline whole-disk UEFI installer.
 The default live session remains nonpersistent. Secure Boot and a signed
 MagicBook update feed are unsupported. The image uses Debian 13, the Debian live-boot overlay, Xorg, LightDM,
-i3, XRender Picom, PipeWire, NetworkManager, Thunar, Xfce Terminal and Firefox ESR.
+i3, Picom with GLX and VSync, PipeWire, NetworkManager, Thunar, Xfce Terminal and Firefox ESR.
 It includes the Rust Control Center, palette manager, diagnostics and battery
 filter. MagicBook Files is a separate experimental package. VS Code is absent.
 No laptop home directory, user-installed binaries or distribution secrets are
 inputs. DejaVu Sans Mono replaces the custom terminal font on the live desktop.
+The Picom launcher falls back to XRender without VSync if the GLX probe
+fails or reports software rendering. This avoids redraw problems on virtual
+VGA without changing the saved profile.
+
 New builds retain DejaVu for ordinary text and include Noto Core, Noto Color
 Emoji, Noto CJK and GNU Unifont for additional characters. The builder tests
 font selection in the live account before packing the filesystem. The installed

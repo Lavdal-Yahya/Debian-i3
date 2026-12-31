@@ -1,0 +1,9 @@
+#!/bin/sh
+# Virtual VGA can fail to redraw with software GLX. Keep the profile intact.
+if info=$(LC_ALL=C timeout 5 glxinfo -B 2>/dev/null); then
+    case "$info" in
+        *"Accelerated: no"*|*llvmpipe*|*softpipe*|*"Software Rasterizer"*) ;;
+        *) exec picom ;;
+    esac
+fi
+exec picom --backend xrender --no-vsync

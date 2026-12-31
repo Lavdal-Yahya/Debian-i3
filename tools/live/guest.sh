@@ -35,6 +35,7 @@ test ! -s /build/dpkg-audit
 dpkg --verify "${packages_local[@]}" > /build/dpkg-verify
 test ! -s /build/dpkg-verify
 echo MB_PACKAGES_VERIFIED
+install -Dm755 /build/magicbook-picom /usr/local/bin/magicbook-picom
 test -s /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so
 test -s /usr/lib/x86_64-linux-gnu/libavcodec.so.61
 test -x /usr/bin/vainfo

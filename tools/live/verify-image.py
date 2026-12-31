@@ -66,6 +66,7 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
             raise RuntimeError(f"Private build identity in {item.name}")
 
     verify_file(work/"staging/magicbook-install.service", Path("etc/systemd/system/magicbook-install.service"))
+    verify_file(work/"staging/magicbook-picom", Path("usr/local/bin/magicbook-picom"))
     profile = work/"staging/profile"
     for item in profile.rglob("*"):
         if item.is_file():

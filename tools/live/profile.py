@@ -23,8 +23,6 @@ for name in ["rust/files/Cargo.toml", "rust/files/Cargo.lock"]:
     shutil.copyfile(root/name, src/name)
 for name in ["rust/src", "rust/themes", "rust/files/src"]:
     shutil.copytree(root / name, src / name)
-picom = src / "configs/picom/picom.conf"
-picom.write_text(picom.read_text().replace('"glx"', '"xrender"').replace('vsync = true', 'vsync = false'))
 i3 = src / "configs/i3/config"
 # Stage only bindings delivered by this profile, regardless of host PATH.
 text = i3.read_text().replace("Terminess Nerd Font Mono", "DejaVu Sans Mono")
@@ -34,6 +32,15 @@ for command in ("desktop-launch code", "sudo lazydocker", "lazyssh"):
         raise ValueError(f"Review optional binding for {command}")
 i3.write_text(text)
 (home/".config").mkdir()
+shutil.copyfile(Path(__file__).with_name("magicbook-picom"), work/"staging/magicbook-picom")
+autostart = home/".config/autostart"
+autostart.mkdir()
+(autostart/"picom.desktop").write_text("""[Desktop Entry]
+Type=Application
+Name=Picom
+Exec=/usr/local/bin/magicbook-picom
+Terminal=false
+""")
 shutil.copyfile(root/"configs/zsh/zshrc", home/".zshrc")
 fonts = home/".config/fontconfig/conf.d"
 fonts.mkdir(parents=True)

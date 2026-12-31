@@ -248,7 +248,7 @@ try:
     command("magicbook status system | grep -F 'MagicBook Linux' && test ! -e /etc/tlp.d/90-magicbook-charge.conf")
     command("cmp /usr/share/magicbook/build.json /run/live/medium/live/build.json")
     command("dpkg-query -W magicbook-files && test -x /usr/libexec/gvfsd-dav")
-    command("grep -F 'backend = \"xrender\"' ~/.config/picom/picom.conf && pgrep -x picom")
+    command("""grep -Fx 'backend = "glx";' ~/.config/picom/picom.conf && grep -Fx 'vsync = true;' ~/.config/picom/picom.conf && pgrep -ax picom""")
     command("! ~/.local/bin/keybindings --list | grep -Ei 'lazydocker|lazyssh|visual studio|brightness'")
     command("~/.local/bin/keybindings --list | grep 'MagicBook Files'")
     command('test "$(xdg-mime query default inode/directory)" = thunar.desktop')
