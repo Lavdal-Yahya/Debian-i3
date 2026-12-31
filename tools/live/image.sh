@@ -12,6 +12,7 @@ done
 unsquashfs -s iso/live/filesystem.squashfs
 lsinitramfs iso/live/initrd.img > logs/initrd
 grep -qx 'scripts/live' logs/initrd
+grep -Fxq 'kernel/x86/microcode/GenuineIntel.bin' logs/initrd
 grep -qx 'scripts/init-bottom/magicbook-live' logs/initrd
 cp build.json iso/live/
 cp "$here/grub.cfg" iso/boot/grub/

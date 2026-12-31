@@ -34,6 +34,7 @@ for command in ("desktop-launch code", "sudo lazydocker", "lazyssh"):
         raise ValueError(f"Review optional binding for {command}")
 i3.write_text(text)
 (home/".config").mkdir()
+shutil.copyfile(root/"configs/zsh/zshrc", home/".zshrc")
 fonts = home/".config/fontconfig/conf.d"
 fonts.mkdir(parents=True)
 shutil.copyfile(Path(__file__).with_name("55-magicbook-fallbacks.conf"),
@@ -53,6 +54,9 @@ for version in [3, 4]:
     dest.write_text("[Settings]\ngtk-application-prefer-dark-theme=true\n")
 p = json.loads((src/"rust/themes/muted-gold.json").read_text())
 channel = ET.Element("channel", name="xfce4-terminal", version="1.0")
+# Keep Bash for login and recovery consoles.
+ET.SubElement(channel, "property", name="custom-command", type="string", value="/usr/bin/zsh")
+ET.SubElement(channel, "property", name="run-custom-command", type="bool", value="true")
 for name in ["use-theme", "cursor-use-default", "selection-use-default"]:
     ET.SubElement(channel, "property", name="color-"+name, type="bool", value="false")
 for name, key in {"background":"background","foreground":"foreground","cursor":"foreground",

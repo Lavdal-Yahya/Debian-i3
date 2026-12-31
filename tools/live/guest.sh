@@ -35,6 +35,11 @@ test ! -s /build/dpkg-audit
 dpkg --verify "${packages_local[@]}" > /build/dpkg-verify
 test ! -s /build/dpkg-verify
 echo MB_PACKAGES_VERIFIED
+test -s /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so
+test -s /usr/lib/x86_64-linux-gnu/libavcodec.so.61
+test -x /usr/bin/vainfo
+test -x /usr/sbin/iucode_tool
+test -s /usr/share/initramfs-tools/hooks/intel_microcode
 rm -f /usr/sbin/policy-rc.d
 install -Dm644 /build/90-magicbook-touchpad.conf /etc/X11/xorg.conf.d/90-magicbook-touchpad.conf
 install -m644 /build/zramswap /etc/default/zramswap
@@ -59,6 +64,12 @@ LIGHTDM
 systemctl enable bluetooth lightdm NetworkManager zramswap.service tlp.service
 systemctl set-default graphical.target
 runuser -u live -- /usr/bin/i3 -C -c /home/live/.config/i3/config
+/usr/bin/zsh -n /home/live/.zshrc
+for plugin in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+              /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
+              /usr/share/doc/fzf/examples/key-bindings.zsh; do
+    test -s "$plugin"
+done
 # Check actual matches in the account inherited by the offline installer.
 font_family() {
     runuser -u live -- env HOME=/home/live LC_ALL=C.UTF-8 fc-match -f '%{family[0]}' "$1"

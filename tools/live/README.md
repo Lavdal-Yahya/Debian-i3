@@ -14,6 +14,18 @@ Emoji, Noto CJK and GNU Unifont for additional characters. The builder tests
 font selection in the live account before packing the filesystem. The installed
 account inherits the same Fontconfig rules.
 
+New images include Intel early microcode, the iHD VA-API driver, vainfo and
+Debian 13's libavcodec for Firefox. The builder checks the early microcode
+archive. Test hardware decoding on the Intel laptop with `vainfo` and check
+Firefox's `about:support` after restarting the browser. A VM cannot validate
+the physical Intel video engine.
+
+Xfce Terminal starts Zsh with the project profile, Debian autosuggestions,
+syntax highlighting, fzf shortcuts, zoxide and Starship. The login shell
+remains Bash. The optional fzf-tab and zsh-completions repositories are
+not bundled. Disable the custom command in Terminal preferences to use
+the login shell again.
+
 ## Boot
 
 Attach the ISO as a CD to an amd64 virtual machine with two vCPUs, 2 GiB RAM,

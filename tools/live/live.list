@@ -40,6 +40,14 @@ xss-lock
 lightdm
 lightdm-gtk-greeter
 xfce4-terminal
+zsh
+zsh-autosuggestions
+zsh-syntax-highlighting
+fzf
+zoxide
+starship
+neovim
+git
 thunar
 firefox-esr
 suckless-tools
@@ -107,5 +115,10 @@ fdisk
 firmware-iwlwifi
 firmware-nvidia-graphics
 firmware-intel-graphics
+intel-microcode
+iucode-tool
+intel-media-va-driver
+vainfo
+libavcodec61
 bluez
 wpasupplicant

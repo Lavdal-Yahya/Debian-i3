@@ -14,6 +14,16 @@ with tempfile.TemporaryDirectory() as tmp:
     for pkg in ("fontconfig", "fonts-noto-core", "fonts-noto-color-emoji", "fonts-noto-cjk", "fonts-unifont"):
         assert packages.count(pkg) == 1, pkg
     print("PASS live font packages and staged fallback rules")
+    import xml.etree.ElementTree as ET
+    for pkg in ("intel-microcode", "iucode-tool", "intel-media-va-driver", "vainfo", "libavcodec61",
+                "zsh", "zsh-autosuggestions", "zsh-syntax-highlighting", "fzf", "zoxide",
+                "starship", "neovim", "git"):
+        assert packages.count(pkg) == 1, pkg
+    assert (home/".zshrc").read_bytes() == (root/"configs/zsh/zshrc").read_bytes()
+    terminal = home/".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml"
+    prefs = {p.get("name"): p.get("value") for p in ET.parse(terminal).getroot()}
+    assert prefs["custom-command"] == "/usr/bin/zsh" and prefs["run-custom-command"] == "true"
+    print("PASS Intel packages, Zsh profile and Xfce Terminal settings")
     config = home/".config/i3/config"
     sp.run(["i3", "-C", "-c", config], check=True)
     text = config.read_text()
