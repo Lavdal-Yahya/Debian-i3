@@ -59,6 +59,11 @@ xclip
 fonts-font-awesome
 fonts-dejavu-core
 fonts-dejavu-mono
+fontconfig
+fonts-noto-core
+fonts-noto-color-emoji
+fonts-noto-cjk
+fonts-unifont
 rfkill
 brightnessctl
 brightness-udev

@@ -9,6 +9,10 @@ It includes the Rust Control Center, palette manager, diagnostics and battery
 filter. MagicBook Files is a separate experimental package. VS Code is absent.
 No laptop home directory, user-installed binaries or distribution secrets are
 inputs. DejaVu Sans Mono replaces the custom terminal font on the live desktop.
+New builds retain DejaVu for ordinary text and include Noto Core, Noto Color
+Emoji, Noto CJK and GNU Unifont for additional characters. The builder tests
+font selection in the live account before packing the filesystem. The installed
+account inherits the same Fontconfig rules.
 
 ## Boot
 

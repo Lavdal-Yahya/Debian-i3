@@ -8,6 +8,12 @@ with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
     sp.run(["/usr/bin/python3", "-IB", root/"tools/live/profile.py", work], check=True)
     home = work/"staging/profile"
+    rule = "55-magicbook-fallbacks.conf"
+    assert (home/".config/fontconfig/conf.d"/rule).read_bytes() == (root/"tools/live"/rule).read_bytes()
+    packages = (root/"tools/live/live.list").read_text().splitlines()
+    for pkg in ("fontconfig", "fonts-noto-core", "fonts-noto-color-emoji", "fonts-noto-cjk", "fonts-unifont"):
+        assert packages.count(pkg) == 1, pkg
+    print("PASS live font packages and staged fallback rules")
     config = home/".config/i3/config"
     sp.run(["i3", "-C", "-c", config], check=True)
     text = config.read_text()

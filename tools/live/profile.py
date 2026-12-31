@@ -34,6 +34,10 @@ for command in ("desktop-launch code", "sudo lazydocker", "lazyssh"):
         raise ValueError(f"Review optional binding for {command}")
 i3.write_text(text)
 (home/".config").mkdir()
+fonts = home/".config/fontconfig/conf.d"
+fonts.mkdir(parents=True)
+shutil.copyfile(Path(__file__).with_name("55-magicbook-fallbacks.conf"),
+                fonts/"55-magicbook-fallbacks.conf")
 (home/".config/mimeapps.list").write_text("[Default Applications]\ninode/directory=thunar.desktop;\n")
 menu = src / "scripts/dmenu"
 menu.write_text(menu.read_text().replace("Terminess Nerd Font Mono", "DejaVu Sans Mono"))

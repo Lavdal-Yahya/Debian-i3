@@ -59,6 +59,18 @@ LIGHTDM
 systemctl enable bluetooth lightdm NetworkManager zramswap.service tlp.service
 systemctl set-default graphical.target
 runuser -u live -- /usr/bin/i3 -C -c /home/live/.config/i3/config
+# Check actual matches in the account inherited by the offline installer.
+font_family() {
+    runuser -u live -- env HOME=/home/live LC_ALL=C.UTF-8 fc-match -f '%{family[0]}' "$1"
+}
+test "$(font_family sans-serif)" = "DejaVu Sans"
+test "$(font_family serif)" = "DejaVu Serif"
+test "$(font_family monospace)" = "DejaVu Sans Mono"
+test "$(font_family sans-serif:charset=2705)" = "Noto Color Emoji"
+test "$(font_family sans-serif:charset=1f577)" = "Noto Color Emoji"
+test "$(font_family sans-serif:charset=1d4b7)" = "Noto Sans Math"
+[[ "$(font_family sans-serif:lang=zh-cn:charset=4e00)" == "Noto Sans CJK "* ]]
+test "$(font_family Unifont)" = "Unifont"
 runuser -u live -- /usr/bin/magicbook drift
 runuser -u live -- /usr/bin/magicbook check
 runuser -u live -- /usr/bin/magicbook theme list
