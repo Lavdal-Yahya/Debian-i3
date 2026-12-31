@@ -42,6 +42,7 @@ Exec=/usr/local/bin/magicbook-picom
 Terminal=false
 """)
 shutil.copyfile(root/"configs/zsh/zshrc", home/".zshrc")
+shutil.copytree(Path(__file__).with_name("fzf-tab"), home/".local/share/zsh/plugins/fzf-tab")
 fonts = home/".config/fontconfig/conf.d"
 fonts.mkdir(parents=True)
 shutil.copyfile(Path(__file__).with_name("55-magicbook-fallbacks.conf"),

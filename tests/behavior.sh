@@ -129,4 +129,14 @@ printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/opt/nvim-linux-x86_64/bin/nvim"
 chmod +x "$HOME/.local/opt/nvim-linux-x86_64/bin/nvim"
 PATH=/usr/bin:/bin zsh -d -f -i -c 'source "$1"; [[ "$(command -v nvim)" == "$HOME/.local/opt/nvim-linux-x86_64/bin/nvim" ]]' _ "$ROOT/configs/zsh/zshrc" > "$FIXTURE/zsh-modern.log" 2>&1
 echo 'PASS: shell startup without optional plugins; Debian and optional Neovim paths'
+# Test the offline plugin in the same disposable account.
+mkdir -p "$HOME/.local/share/zsh/plugins"
+cp -R "$ROOT/tools/live/fzf-tab" "$HOME/.local/share/zsh/plugins/"
+PATH=/usr/bin:/bin zsh -d -f -i -c '
+    source "$1"
+    [[ $(bindkey -M emacs "^I") == *" fzf-tab-complete" ]] &&
+    zstyle -s ":completion:*" menu native && [[ $native == no ]] &&
+    zstyle -s ":fzf-tab:*" show-group mode && [[ $mode == quiet ]]
+' _ "$ROOT/configs/zsh/zshrc" > "$FIXTURE/fzf.log" 2>&1 || fail 'Searchable completion menu missing'
+echo 'PASS: fzf-tab replaces the native Tab binding when bundled'
 echo 'All behavior tests passed.'

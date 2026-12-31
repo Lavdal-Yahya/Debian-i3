@@ -542,8 +542,9 @@ system rollback. A VM snapshot or full disk image provides that boundary.
 ## Optional extras and troubleshooting
 
 Modern upstream Neovim, Codex, LazyDocker, LazySSH, Docker's third-party repository,
-fzf-tab and zsh-completions are **optional, manually reviewed extras**. They are
-never fetched here. The shell uses optional local plugins only if already present.
+and zsh-completions are optional extras. The standalone shell installer
+uses existing local plugins. New live images include the pinned
+[fzf-tab runtime](tools/live/fzf-tab/SOURCE.md) for searchable Tab completion.
 The conditional `~/.local/opt/nvim-linux-x86_64/bin/nvim` PATH entry remains; Debian
 Neovim is the fallback. This path is intentionally architecture-specific.
 

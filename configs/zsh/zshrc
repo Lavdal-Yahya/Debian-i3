@@ -69,7 +69,11 @@ fi
 # 5. FZF-TAB
 # ------------------------------------------------------------
 
-if [[ -f "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh" ]]; then
+if (( $+commands[fzf] )) && [[ -r "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh" ]]; then
+  # Keep completion scratch files under the private login runtime directory.
+  if [[ -n $XDG_RUNTIME_DIR && -O $XDG_RUNTIME_DIR && -w $XDG_RUNTIME_DIR ]]; then
+    TMPPREFIX="$XDG_RUNTIME_DIR/zsh"
+  fi
   zstyle ':completion:*' menu no
   source "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh"
 else
@@ -82,7 +86,9 @@ fi
 
 # Completion chooser appears below the command line.
 # Tab / Shift+Tab cycle, arrows navigate, typing filters.
+zstyle ':fzf-tab:*' show-group quiet
 zstyle ':fzf-tab:*' fzf-flags \
+  --prompt='Filter > ' --info=inline --border=rounded --cycle \
   --height=40% \
   --layout=reverse \
   --bind='tab:down,btab:up'

@@ -20,6 +20,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 "starship", "neovim", "git"):
         assert packages.count(pkg) == 1, pkg
     assert (home/".zshrc").read_bytes() == (root/"configs/zsh/zshrc").read_bytes()
+    plugin = home/".local/share/zsh/plugins/fzf-tab"
+    for path in ("fzf-tab.plugin.zsh", "fzf-tab.zsh", "lib/-ftb-fzf", "lib/ftb-switch-group",
+                 "lib/zsh-ls-colors/ls-colors.zsh", "LICENSE", "lib/zsh-ls-colors/LICENSE"):
+        assert (plugin/path).read_bytes() == (root/"tools/live/fzf-tab"/path).read_bytes()
+    print("PASS staged fzf-tab runtime and licenses")
     terminal = home/".config/xfce4/xfconf/xfce-perchannel-xml/xfce4-terminal.xml"
     prefs = {p.get("name"): p.get("value") for p in ET.parse(terminal).getroot()}
     assert prefs["custom-command"] == "/usr/bin/zsh" and prefs["run-custom-command"] == "true"

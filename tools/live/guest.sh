@@ -69,6 +69,8 @@ systemctl enable bluetooth lightdm NetworkManager zramswap.service tlp.service
 systemctl set-default graphical.target
 runuser -u live -- /usr/bin/i3 -C -c /home/live/.config/i3/config
 /usr/bin/zsh -n /home/live/.zshrc
+test -x /usr/bin/fzf
+/usr/bin/zsh -n /home/live/.local/share/zsh/plugins/fzf-tab/fzf-tab.zsh
 for plugin in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
               /usr/share/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh \
               /usr/share/doc/fzf/examples/key-bindings.zsh; do

@@ -29,9 +29,10 @@ in about:config.
 
 Xfce Terminal starts Zsh with the project profile, Debian autosuggestions,
 syntax highlighting, fzf shortcuts, zoxide and Starship. The login shell
-remains Bash. The optional fzf-tab and zsh-completions repositories are
-not bundled. Without fzf-tab, Tab opens the native completion menu for
-ambiguous matches. Tab and Shift+Tab cycle in opposite directions.
+remains Bash. The bundled [fzf-tab runtime](fzf-tab/SOURCE.md) uses
+Debian fzf. Tab opens a searchable list for ambiguous completions. Type to
+filter, use Tab and Shift+Tab to cycle, Enter to accept or Esc to cancel.
+Zsh's native selection menu is the fallback. No plugin download is needed.
 Disable the custom command in Terminal preferences to use
 the login shell again.
 
