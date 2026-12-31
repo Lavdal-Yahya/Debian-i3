@@ -114,6 +114,12 @@ reject awake on
 echo 'PASS: keep-awake transitions, ten-minute timeout, invalid args, X failures and marker symlinks'
 
 # Startup only in a disposable home. No optional plugin directories exist.
+PATH=/usr/bin:/bin zsh -d -f -i -c '
+    source "$1"
+    zstyle -t ":completion:*" menu select=1 &&
+    [[ $(bindkey -M menuselect "^I") == *" menu-complete" ]] &&
+    [[ $(bindkey -M menuselect "^[[Z") == *" reverse-menu-complete" ]]
+' _ "$ROOT/configs/zsh/zshrc" > "$FIXTURE/menu.log" 2>&1 || fail 'Native Zsh menu bindings missing'
 PATH=/usr/bin:/bin zsh -d -f -i -c 'source "$1"; [[ $EDITOR == nvim ]]; (( ! $+functions[_fzf_tab_main] )); [[ "$(command -v nvim)" == /usr/bin/nvim ]]' _ "$ROOT/configs/zsh/zshrc" > "$FIXTURE/zsh.log" 2>&1
 if grep -Ei 'command not found|no such file|bad option' "$FIXTURE/zsh.log"; then
     fail 'Zsh reported a startup error'

@@ -35,6 +35,9 @@ test ! -s /build/dpkg-audit
 dpkg --verify "${packages_local[@]}" > /build/dpkg-verify
 test ! -s /build/dpkg-verify
 echo MB_PACKAGES_VERIFIED
+# Firefox ESR reads Debian defaults from /etc/firefox-esr on every launch.
+install -d -m755 /etc/firefox-esr
+printf '%s\n' 'pref("media.av1.enabled", false);' > /etc/firefox-esr/magicbook.js
 install -Dm755 /build/magicbook-picom /usr/local/bin/magicbook-picom
 test -s /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so
 test -s /usr/lib/x86_64-linux-gnu/libavcodec.so.61

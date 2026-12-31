@@ -43,6 +43,8 @@ if [[ -d "$HOME/.local/share/zsh/plugins/zsh-completions/src" ]]; then
   fpath=("$HOME/.local/share/zsh/plugins/zsh-completions/src" $fpath)
 fi
 
+# Load the interactive completion menu before compinit registers its widgets.
+zmodload zsh/complist
 autoload -Uz compinit
 compinit
 
@@ -53,8 +55,6 @@ zstyle ':completion:*' matcher-list \
 # Completion descriptions
 zstyle ':completion:*:descriptions' format '[%d]'
 
-# Disable competing native selection menus
-zstyle ':completion:*' menu no
 
 # ------------------------------------------------------------
 # 4. FZF INTEGRATION
@@ -70,7 +70,14 @@ fi
 # ------------------------------------------------------------
 
 if [[ -f "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh" ]]; then
+  zstyle ':completion:*' menu no
   source "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh"
+else
+  # Without fzf-tab, use Zsh's native menu. Enter accepts the highlighted item.
+  zstyle ':completion:*' menu select=1
+  bindkey -M menuselect '^I' menu-complete
+  bindkey -M menuselect '^[[Z' reverse-menu-complete
+  bindkey -M emacs '^[[Z' reverse-menu-complete
 fi
 
 # Completion chooser appears below the command line.

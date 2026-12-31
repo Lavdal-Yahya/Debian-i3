@@ -22,12 +22,17 @@ New images include Intel early microcode, the iHD VA-API driver, vainfo and
 Debian 13's libavcodec for Firefox. The builder checks the early microcode
 archive. Test hardware decoding on the Intel laptop with `vainfo` and check
 Firefox's `about:support` after restarting the browser. A VM cannot validate
-the physical Intel video engine.
+the physical Intel video engine. Firefox defaults to AV1 disabled on new
+images because the UHD 620 decodes VP9 and H.264 in hardware but lacks AV1
+decoding. Sites that only offer AV1 may require enabling media.av1.enabled
+in about:config.
 
 Xfce Terminal starts Zsh with the project profile, Debian autosuggestions,
 syntax highlighting, fzf shortcuts, zoxide and Starship. The login shell
 remains Bash. The optional fzf-tab and zsh-completions repositories are
-not bundled. Disable the custom command in Terminal preferences to use
+not bundled. Without fzf-tab, Tab opens the native completion menu for
+ambiguous matches. Tab and Shift+Tab cycle in opposite directions.
+Disable the custom command in Terminal preferences to use
 the login shell again.
 
 ## Boot

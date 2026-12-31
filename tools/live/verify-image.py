@@ -67,6 +67,8 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
 
     verify_file(work/"staging/magicbook-install.service", Path("etc/systemd/system/magicbook-install.service"))
     verify_file(work/"staging/magicbook-picom", Path("usr/local/bin/magicbook-picom"))
+    if cat("etc/firefox-esr/magicbook.js").strip() != b'pref("media.av1.enabled", false);':
+        raise RuntimeError("Unexpected Firefox AV1 default")
     profile = work/"staging/profile"
     for item in profile.rglob("*"):
         if item.is_file():
