@@ -69,6 +69,10 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
     verify_file(work/"staging/magicbook-picom", Path("usr/local/bin/magicbook-picom"))
     if cat("etc/firefox-esr/magicbook.js").strip() != b'pref("media.av1.enabled", false);':
         raise RuntimeError("Unexpected Firefox AV1 default")
+    if "xwallpaper" not in installed:
+        raise RuntimeError("Missing wallpaper setter")
+    wallpaper = "vanes-dark-1920x1080.png"
+    verify_file(work/"staging"/wallpaper, Path("usr/share/backgrounds/risha")/wallpaper)
     profile = work/"staging/profile"
     for item in profile.rglob("*"):
         if item.is_file():

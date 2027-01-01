@@ -245,3 +245,17 @@ residual mount or loop warnings. Use the four standard firmware and graphics
 combinations, both BIOS SVGA entries, the extended BIOS VirtIO test and
 UEFI VirtIO at 1024 MiB. Add `uefi --memory 1536 --sections` for fullscreen
 Files and screenshots of eight Control Center sections.
+
+## Vanes desktop background
+
+The builder renders the Risha Cut paper SVG once with librsvg2-bin. The guest
+installs only the 1080p dark PNG and Debian xwallpaper for this feature.
+The i3 session runs risha-display at login and on Super+Shift+M. It waits
+for monitor-setup, applies the image once with --zoom, then exits. No timer
+or daemon runs. Direct monitor-setup calls remain independent.
+
+To leave the background alone on future logins and layout refreshes, run
+`mkdir -p ~/.config/risha && touch ~/.config/risha/no-wallpaper`.
+Remove that file and press Super+Shift+M to re-enable. The flag does not
+clear the current background. Include the original Risha artwork in the
+release rights review before public distribution.

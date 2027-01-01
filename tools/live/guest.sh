@@ -42,6 +42,8 @@ install -Dm755 /build/magicbook-picom /usr/local/bin/magicbook-picom
 test -s /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so
 test -s /usr/lib/x86_64-linux-gnu/libavcodec.so.61
 test -x /usr/bin/vainfo
+test -x /usr/bin/xwallpaper
+install -Dm644 /build/vanes-dark-1920x1080.png /usr/share/backgrounds/risha/vanes-dark-1920x1080.png
 test -x /usr/sbin/iucode_tool
 test -s /usr/share/initramfs-tools/hooks/intel_microcode
 rm -f /usr/sbin/policy-rc.d

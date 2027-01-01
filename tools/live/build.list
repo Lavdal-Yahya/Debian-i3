@@ -1,1 +1,1 @@
-qemu-system-x86 seabios qemu-system-data grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ovmf xorriso squashfs-tools debootstrap busybox-static cargo rustc libgtk-4-dev pkg-config desktop-file-utils
+qemu-system-x86 seabios qemu-system-data grub-pc-bin grub-efi-amd64-bin grub-common mtools dosfstools ovmf xorriso squashfs-tools debootstrap busybox-static cargo rustc libgtk-4-dev pkg-config desktop-file-utils librsvg2-bin

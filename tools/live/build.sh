@@ -52,6 +52,8 @@ done
 export CARGO_HOME="$W/cargo" CARGO_TARGET_DIR="$W/target" CARGO_BUILD_JOBS=2
 export RUSTFLAGS="--remap-path-prefix=$W=/build/magicbook"
 python3 -IB "$here/profile.py" "$W"
+# Rasterize once on the builder. The desktop only needs a PNG and xwallpaper.
+rsvg-convert -w 1920 -h 1080 -o staging/vanes-dark-1920x1080.png "$here/vanes-dark.svg"
 (cd source/rust && cargo fetch --locked && cargo test --frozen && cargo build --release --frozen)
 (cd source/rust/files && cargo fetch --locked && cargo test --release --frozen && cargo build --release --frozen)
 bash "$here/package.sh"

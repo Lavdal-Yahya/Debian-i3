@@ -30,7 +30,15 @@ for command in ("desktop-launch code", "sudo lazydocker", "lazyssh"):
     text, count = re.subn(r"(?m)^# Key: [^\n]*\nbindsym [^\n]*" + re.escape(command) + r'[^\n]*\n', "", text)
     if count != 1:
         raise ValueError(f"Review optional binding for {command}")
+if text.count("exec --no-startup-id ~/.local/bin/monitor-setup\n") != 2:
+    raise ValueError("Review i3 login and display refresh commands")
+text = text.replace("exec --no-startup-id ~/.local/bin/monitor-setup\n",
+                    "exec --no-startup-id ~/.local/bin/risha-display\n")
 i3.write_text(text)
+display = home/".local/bin/risha-display"
+display.parent.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(Path(__file__).with_name("risha-display"), display)
+display.chmod(0o755)
 (home/".config").mkdir()
 shutil.copyfile(Path(__file__).with_name("magicbook-picom"), work/"staging/magicbook-picom")
 autostart = home/".config/autostart"

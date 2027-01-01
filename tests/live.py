@@ -32,6 +32,40 @@ with tempfile.TemporaryDirectory() as tmp:
     config = home/".config/i3/config"
     sp.run(["i3", "-C", "-c", config], check=True)
     text = config.read_text()
+    assert packages.count("xwallpaper") == 1
+    assert "librsvg2-bin" in (root/"tools/live/build.list").read_text().split()
+    assert 'exec --no-startup-id ~/.local/bin/risha-display\n' in text.split("bindsym $mod+Shift+m")[0]
+    assert 'bindsym $mod+Shift+m exec --no-startup-id ~/.local/bin/risha-display\n' in text
+    assert text.count("~/.local/bin/risha-display") == 2
+    display = home/".local/bin/risha-display"
+    assert display.stat().st_mode & 0o111
+    # Test with a fake display helper and setter. Never contact the host X server.
+    probe = work/"probe"
+    probe.mkdir()
+    image = "/usr/share/backgrounds/risha/vanes-dark-1920x1080.png"
+    script = probe/"display"
+    script.write_text(display.read_text().replace(image, '"$HOME/image"'))
+    (probe/".local/bin").mkdir(parents=True)
+    monitor = probe/".local/bin/monitor-setup"
+    monitor.write_text('#!/bin/sh\necho "monitor $*"\nexit "${FAIL:-0}"\n')
+    monitor.chmod(0o755)
+    setter = probe/"xwallpaper"
+    setter.write_text('#!/bin/sh\necho "$*"\n')
+    setter.chmod(0o755)
+    def invoke(*args, **env):
+        return sp.run(["/bin/sh", script, *args], capture_output=True, text=True,
+                      env={"HOME": str(probe), "PATH": str(probe), "DISPLAY": ":test", **env})
+    assert invoke().stdout.splitlines() == ["monitor "]
+    (probe/"image").touch()
+    assert invoke().stdout.splitlines() == ["monitor ", f"--zoom {probe}/image"]
+    assert invoke("--dry-run").stdout.splitlines() == ["monitor --dry-run"]
+    assert invoke(DISPLAY="").stdout.splitlines() == ["monitor "]
+    failed = invoke(FAIL="7")
+    assert failed.returncode == 7 and failed.stdout.splitlines() == ["monitor "]
+    (probe/".config/risha").mkdir(parents=True)
+    (probe/".config/risha/no-wallpaper").touch()
+    assert invoke().stdout.splitlines() == ["monitor "]
+    print("PASS dark Vanes after display setup, dry run, failure, missing image and opt-out")
     assert "bindsym $mod+Ctrl+e exec --no-startup-id ~/.local/bin/desktop-launch files" in text
     assert "inode/directory=thunar.desktop;" in (home/".config/mimeapps.list").read_text()
     assert (work/"source/rust/files/Cargo.lock").read_bytes() == (root/"rust/files/Cargo.lock").read_bytes()
