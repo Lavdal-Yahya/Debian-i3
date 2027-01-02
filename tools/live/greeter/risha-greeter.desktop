@@ -1,0 +1,4 @@
+[Desktop Entry]
+Name=Risha
+Type=Application
+Exec=/usr/libexec/risha-greeter

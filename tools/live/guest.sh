@@ -19,11 +19,25 @@ apt-get -y --no-download --no-install-recommends install "${packages[@]}"
 apt-get -y --no-download --no-remove upgrade
 packages_local=(magicbook-core magicbook-files)
 debs=(/build/magicbook-*.deb)
-if [[ -f /build/previous.deb ]]; then
-    dpkg -i /build/previous.deb
-    dpkg --compare-versions "$(dpkg-query -W -f='${Version}' magicbook-core)" lt "$(dpkg-deb -f /build/magicbook-core.deb Version)"
+if [[ -d /build/previous ]]; then
+    dpkg -i /build/previous/*.deb
+    for old in /build/previous/*.deb; do
+        name=$(basename "$old" .deb)
+        installed=$(dpkg-query -W -f='${Version}' "$name")
+        test "$installed" = "$(dpkg-deb -f "$old" Version)"
+        dpkg --compare-versions "$installed" lt "$(dpkg-deb -f "/build/$name.deb" Version)"
+    done
 fi
 dpkg -i "${debs[@]}"
+# Verify the actual transition before purge/reinstall can hide upgrade defects.
+for name in "${packages_local[@]}"; do
+    test "$(dpkg-query -W -f='${Status} ${Version}' "$name")" = \
+        "install ok installed $(dpkg-deb -f "/build/$name.deb" Version)"
+done
+apt-get check
+dpkg --verify "${packages_local[@]}" > /build/verify-before-purge
+test ! -s /build/verify-before-purge
+if [[ -d /build/previous ]]; then echo MB_UPGRADE_VERIFIED; fi
 dpkg --purge "${packages_local[@]}"
 test ! -e /usr/bin/magicbook && test ! -e /usr/libexec/magicbook/i3-battery-icons || exit 1
 test ! -e /usr/bin/magicbook-files
@@ -42,8 +56,22 @@ install -Dm755 /build/magicbook-picom /usr/local/bin/magicbook-picom
 test -s /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so
 test -s /usr/lib/x86_64-linux-gnu/libavcodec.so.61
 test -x /usr/bin/vainfo
-test -x /usr/bin/xwallpaper
-install -Dm644 /build/vanes-dark-1920x1080.png /usr/share/backgrounds/risha/vanes-dark-1920x1080.png
+test -x /usr/bin/i3lock
+install -Dm755 /build/greeter/risha-greeter /usr/libexec/risha-greeter
+install -Dm644 /build/greeter/risha-greeter.desktop /usr/share/xgreeters/risha-greeter.desktop
+install -Dm644 /build/greeter/feather.png /usr/share/risha/feather.png
+ldd /usr/libexec/risha-greeter > /build/greeter-libs
+if grep -q "not found" /build/greeter-libs; then exit 1; fi
+for name in greeter lock; do
+    install -Dm644 "/build/branding/$name.png" "/usr/share/backgrounds/risha/$name.png"
+done
+install -Dm644 /build/branding/greeter.conf /usr/share/lightdm/lightdm-gtk-greeter.conf.d/90-risha.conf
+install -Dm644 /build/branding/grub.cfg /etc/default/grub.d/90-risha.cfg
+install -Dm644 -t /usr/share/grub/themes/risha /build/branding/grub/*
+install -Dm644 /build/branding/gtk.css /usr/share/themes/Risha/gtk-3.0/gtk.css
+install -Dm644 /build/branding/NotoKufiArabic.ttf /usr/local/share/fonts/risha/NotoKufiArabic.ttf
+install -Dm644 /build/branding/Kufi-LICENSE /usr/local/share/doc/risha/Kufi-LICENSE
+fc-cache /usr/local/share/fonts/risha
 test -x /usr/sbin/iucode_tool
 test -s /usr/share/initramfs-tools/hooks/intel_microcode
 rm -f /usr/sbin/policy-rc.d
@@ -82,9 +110,10 @@ done
 font_family() {
     runuser -u live -- env HOME=/home/live LC_ALL=C.UTF-8 fc-match -f '%{family[0]}' "$1"
 }
-test "$(font_family sans-serif)" = "DejaVu Sans"
+test "$(font_family sans-serif)" = "Inter"
 test "$(font_family serif)" = "DejaVu Serif"
-test "$(font_family monospace)" = "DejaVu Sans Mono"
+test "$(font_family monospace)" = "JetBrains Mono"
+test "$(font_family sans-serif:charset=0631)" = "Noto Kufi Arabic"
 test "$(font_family sans-serif:charset=2705)" = "Noto Color Emoji"
 test "$(font_family sans-serif:charset=1f577)" = "Noto Color Emoji"
 test "$(font_family sans-serif:charset=1d4b7)" = "Noto Sans Math"

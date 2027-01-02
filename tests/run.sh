@@ -8,6 +8,7 @@ bash "$ROOT/tests/behavior.sh"
 /usr/bin/python3 -IB "$ROOT/tests/utilities.py"
 bash "$ROOT/tests/desktop.sh"
 /usr/bin/python3 -IB "$ROOT/tests/live.py"
+/usr/bin/python3 -IB "$ROOT/tests/previous.py"
 bash "$ROOT/verify.sh"
 /usr/bin/python3 -IB "$ROOT/tests/test_release.py"
 if [[ -e "$ROOT/.git" ]]; then

@@ -25,20 +25,22 @@ for name in ["rust/src", "rust/themes", "rust/files/src"]:
     shutil.copytree(root / name, src / name)
 i3 = src / "configs/i3/config"
 # Stage only bindings delivered by this profile, regardless of host PATH.
-text = i3.read_text().replace("Terminess Nerd Font Mono", "DejaVu Sans Mono")
+text = i3.read_text().replace("Terminess Nerd Font Mono", "JetBrains Mono")
 for command in ("desktop-launch code", "sudo lazydocker", "lazyssh"):
     text, count = re.subn(r"(?m)^# Key: [^\n]*\nbindsym [^\n]*" + re.escape(command) + r'[^\n]*\n', "", text)
     if count != 1:
         raise ValueError(f"Review optional binding for {command}")
 if text.count("exec --no-startup-id ~/.local/bin/monitor-setup\n") != 2:
     raise ValueError("Review i3 login and display refresh commands")
-text = text.replace("exec --no-startup-id ~/.local/bin/monitor-setup\n",
-                    "exec --no-startup-id ~/.local/bin/risha-display\n")
+# Preserve the sleep-inhibitor handoff and i3lock's native indicator.
+locker = "i3lock --color=191714 --image=/usr/share/backgrounds/risha/lock.png"
+power = src/"scripts/power-menu"
+power_text = power.read_text()
+if text.count("xss-lock --transfer-sleep-lock -- i3lock --nofork") != 1 or power_text.count("Lock) set -- i3lock ;;") != 1:
+    raise ValueError("Review i3lock launch paths")
+text = text.replace("i3lock --nofork", locker+" --nofork")
+power.write_text(power_text.replace("Lock) set -- i3lock ;;", "Lock) set -- "+locker+" ;;"))
 i3.write_text(text)
-display = home/".local/bin/risha-display"
-display.parent.mkdir(parents=True, exist_ok=True)
-shutil.copyfile(Path(__file__).with_name("risha-display"), display)
-display.chmod(0o755)
 (home/".config").mkdir()
 shutil.copyfile(Path(__file__).with_name("magicbook-picom"), work/"staging/magicbook-picom")
 autostart = home/".config/autostart"
@@ -57,7 +59,7 @@ shutil.copyfile(Path(__file__).with_name("55-magicbook-fallbacks.conf"),
                 fonts/"55-magicbook-fallbacks.conf")
 (home/".config/mimeapps.list").write_text("[Default Applications]\ninode/directory=thunar.desktop;\n")
 menu = src / "scripts/dmenu"
-menu.write_text(menu.read_text().replace("Terminess Nerd Font Mono", "DejaVu Sans Mono"))
+menu.write_text(menu.read_text().replace("Terminess Nerd Font Mono", "JetBrains Mono"))
 for name in entries:
     kind, rel = name.split("/", 1)
     dest = home / (".config" if kind == "configs" else ".local/bin") / rel
@@ -67,9 +69,11 @@ for name in entries:
 for version in [3, 4]:
     dest = home / f".config/gtk-{version}.0/settings.ini"
     dest.parent.mkdir(parents=True, exist_ok=True)
-    dest.write_text("[Settings]\ngtk-application-prefer-dark-theme=true\n")
+    dest.write_text("[Settings]\ngtk-application-prefer-dark-theme=true\ngtk-font-name=Inter 10\n")
 p = json.loads((src/"rust/themes/muted-gold.json").read_text())
 channel = ET.Element("channel", name="xfce4-terminal", version="1.0")
+ET.SubElement(channel, "property", name="font-name", type="string", value="JetBrains Mono 10")
+ET.SubElement(channel, "property", name="font-use-system", type="bool", value="false")
 # Keep Bash for login and recovery consoles.
 ET.SubElement(channel, "property", name="custom-command", type="string", value="/usr/bin/zsh")
 ET.SubElement(channel, "property", name="run-custom-command", type="bool", value="true")

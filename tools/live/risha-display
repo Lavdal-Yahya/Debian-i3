@@ -1,9 +1,0 @@
-#!/bin/sh
-# i3 login and explicit display refresh only. Keep monitor diagnostics independent.
-set -eu
-"$HOME/.local/bin/monitor-setup" "$@"
-[ "$#" -eq 0 ] && [ -n "${DISPLAY:-}" ] || exit 0
-[ ! -e "$HOME/.config/risha/no-wallpaper" ] || exit 0
-image=/usr/share/backgrounds/risha/vanes-dark-1920x1080.png
-[ -r "$image" ] && command -v xwallpaper >/dev/null 2>&1 || exit 0
-exec xwallpaper --zoom "$image"

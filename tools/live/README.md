@@ -8,12 +8,12 @@ i3, Picom with GLX and VSync, PipeWire, NetworkManager, Thunar, Xfce Terminal an
 It includes the Rust Control Center, palette manager, diagnostics and battery
 filter. MagicBook Files is a separate experimental package. VS Code is absent.
 No laptop home directory, user-installed binaries or distribution secrets are
-inputs. DejaVu Sans Mono replaces the custom terminal font on the live desktop.
+inputs. JetBrains Mono is the default terminal and i3bar font.
 The Picom launcher falls back to XRender without VSync if the GLX probe
 fails or reports software rendering. This avoids redraw problems on virtual
 VGA without changing the saved profile.
 
-New builds retain DejaVu for ordinary text and include Noto Core, Noto Color
+New builds use Inter for ordinary text and include Noto Core, Noto Color
 Emoji, Noto CJK and GNU Unifont for additional characters. The builder tests
 font selection in the live account before packing the filesystem. The installed
 account inherits the same Fontconfig rules.
@@ -67,6 +67,12 @@ The third GRUB entry appears only on x86-64 UEFI. It starts a separate
 console service. Neither of the two live entries starts that service.
 It checks the medium, shows internal disks and existing partitions and
 asks for a new local administrator before the destructive confirmation.
+Only internal ATA, SATA, SAS and NVMe targets with readable model and
+unique serial are offered. A virtio-blk disk (vd*) can lack a model and
+transport but still needs a unique serial. The UI labels that case explicitly.
+Model and serial must fit the console without substitution or truncation
+(printable ASCII, up to 60 characters each). The final screen defaults to
+Cancel. The installer checks disk identity again before writing.
 The program extracts the immutable SquashFS rather than copying any changes
 made in a running live session. The installed boot uses the fallback EFI
 path and does not create a motherboard boot entry.
@@ -101,7 +107,7 @@ its xz, zstd or uncompressed modules are needed to start the disposable builder.
 The image uses its own Debian kernel. Host requirements include Bash, Python 3
 with python3-apt, APT with Debian archive keys, sqv or gpgv, ca-certificates,
 curl, wget, fakeroot, dpkg-deb, tar, cpio, xz, zstd, gzip, e2fsprogs, kmod,
-initramfs-tools-core and a C linker. Build tools are resolved against the
+initramfs-tools-core and GCC with libc development headers. Build tools are resolved against the
 host's installed package versions. Use a compatible Trixie build host.
 This is an online rebuild recipe. Live Debian indexes, timestamps, generated
 password hashes and filesystem IDs can change between builds.
@@ -205,9 +211,21 @@ circular checksum. Preserve the exact indexes and Cargo lockfiles for review.
 
 `MB_DEB_CACHE` can name an existing local download directory. Every reused
 archive is copied and checked against fresh authenticated SHA-256 metadata.
-To exercise an upgrade, set `MB_PREVIOUS_CORE` to the
-previous core deb. Only the recorded live1, live2 and live3 SHA-256 values are accepted. The
-offline builder tests purge and reinstall before creating the disposable user.
+For an upgrade rehearsal set `MB_PREVIOUS_CORE` to a reviewed Live1–5 core
+deb. For Live4 or Live5, also set `MB_PREVIOUS_FILES` to the matching Files
+deb to test both packages. Live5.1 uses the Live5 pair. Supply absolute paths
+or paths relative to the build invocation directory. With neither variable
+the builder exercises a clean install.
+
+The builder checks pinned SHA-256 values, matching releases and strictly
+increasing Debian versions before downloading anything. It never installs
+these packages on the host. The offline guest verifies both installed
+versions, dependencies and files before purging and reinstalling. Require
+`MB_UPGRADE_VERIFIED` for an upgrade run. For an archive preflight alone run
+`python3 -IB tests/previous.py /path/to/private-archive` from the source root.
+This checks inputs only. Installed-user migration, interruption and recovery
+still require disposable guest tests.
+
 Binary dependencies come from dpkg-shlibdeps on a compatible Debian 13 host
 and explicit runtime tool lists. Check the target transaction in the VM.
 
@@ -246,16 +264,56 @@ combinations, both BIOS SVGA entries, the extended BIOS VirtIO test and
 UEFI VirtIO at 1024 MiB. Add `uefi --memory 1536 --sections` for fullscreen
 Files and screenshots of eight Control Center sections.
 
-## Vanes desktop background
+## Plain desktop and feather artwork
 
-The builder renders the Risha Cut paper SVG once with librsvg2-bin. The guest
-installs only the 1080p dark PNG and Debian xwallpaper for this feature.
-The i3 session runs risha-display at login and on Super+Shift+M. It waits
-for monitor-setup, applies the image once with --zoom, then exits. No timer
-or daemon runs. Direct monitor-setup calls remain independent.
+The desktop starts monitor-setup directly. No wallpaper setter, retained
+desktop artwork or automatic wallpaper changes are supplied. The official
+feather appears on GRUB and LightDM. The original lock artwork stays intact.
+At build time librsvg2-bin fits the 324 px badge to the native 188 px
+i3lock 2.15 input ring on the reference 1080p display at 96 dpi. Test
+both idle and typing states again if DPI or the locker changes.
+The boot title uses outlined Satoshi Bold. The interactive choices use
+Inter converted at build time to an ASCII GRUB font. The original Satoshi
+font files are excluded from the OS. The native installer remains a console
+application with its console font. Apply Satoshi to graphical brand headings,
+Inter to UI and prose, JetBrains Mono to terminals, code and diagnostics,
+and Noto Kufi Arabic to Arabic text. The variable Kufi font and its OFL
+notice come from google/fonts, ofl/notokufiarabic. Inter and JetBrains Mono
+are Debian packages. Keep the licensed brand sources separate from the ISO.
 
-To leave the background alone on future logins and layout refreshes, run
-`mkdir -p ~/.config/risha && touch ~/.config/risha/no-wallpaper`.
-Remove that file and press Super+Shift+M to re-enable. The flag does not
-clear the current background. Include the original Risha artwork in the
-release rights review before public distribution.
+The live BIOS and UEFI images embed the GRUB graphical menu modules and
+use the same theme as the installed UEFI system. Preserve the text menu if
+the graphics terminal is unavailable. Only UEFI offers installation. Keep
+the default live entry, basic graphics, countdown and existing recovery paths.
+
+The live session still starts automatically. After installation the Risha
+GTK3 greeter lists local accounts and remembers the last selection. Manual
+username entry remains available. Password authentication stays enabled
+and guest access stays disabled. LightDM starts a fresh X display for i3
+so the greeter image cannot persist as the desktop background. A brief
+display switch is expected. Check on the second login that the account
+is selected, the desktop is plain and the greeter display has exited.
+
+The greeter draws the card directly and loads only the feather. F2 opens
+the session menu. F4 opens power actions and the Keyboard submenu. Select
+Other to type a login name. Escape cancels a pending prompt. The clock
+uses the system time zone. LightDM handles PAM and starts the session.
+Only the last authenticated account name is cached by the greeter.
+Before login, check the pointer on the background and in both open menus.
+It should change to a text cursor over the password field and return to
+an arrow over the submit button.
+To recover from a failed greeter on a fresh install, use a text console
+and remove the greeter-session line from
+`/etc/lightdm/lightdm.conf.d/80-installed.conf` before rebooting.
+The packaged GTK greeter remains available as Debian's default.
+
+The i3 session and power menu call i3lock directly with a
+dark fallback color and static PNG. Preserve --nofork and the sleep lock
+handoff for xss-lock. There is no extra process or runtime image conversion.
+
+Before release check the boot menu on both firmware paths, log in twice
+without the USB, confirm non-English keyboard selection, verify the unlock
+indicator, test Super+L and the power menu, then suspend and resume. Test
+secondary display coverage, small screens and fractional scaling. i3lock
+uses a fixed 1920 × 1080 canvas and fills excess space with the fallback
+color. Keep the release artwork review open until the actual candidate passes.

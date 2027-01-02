@@ -18,6 +18,9 @@ cp -a "$candidate/checkout/tools/live" recipe
 # Make a new raw disk from the same authenticated staging set. Never attach
 # the original disk or modify the candidate. Only change package selection.
 mv staging/magicbook-files.deb omitted.deb
+if [[ -f staging/previous/magicbook-files.deb ]]; then
+    mv staging/previous/magicbook-files.deb omitted-previous.deb
+fi
 sed -i -e '/^gvfs$/d' -e '/^gvfs-backends$/d' -e '/^libgtk-4-1$/d' staging/packages
 sed -i 's/^packages_local=(magicbook-core magicbook-files)$/packages_local=(magicbook-core)/' recipe/guest.sh
 truncate -s 9G build.raw

@@ -61,7 +61,8 @@ rtkit
 pulseaudio-utils
 pavucontrol
 picom
-xwallpaper
+fonts-inter
+fonts-jetbrains-mono
 scrot
 grabc
 xclip

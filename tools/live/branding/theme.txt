@@ -1,0 +1,27 @@
+title-text: ""
+desktop-color: "#191714"
+desktop-image: "boot.png"
+desktop-image-scale-method: "stretch"
++ boot_menu {
+    left = 20%
+    top = 32%
+    width = 60%
+    height = 48%
+    item_height = 32
+    item_padding = 8
+    item_spacing = 2
+    item_font = "Inter Regular 18"
+    item_color = "#EDDBB8"
+    selected_item_color = "#FFEDC9"
+    selected_item_pixmap_style = "focus_*.png"
+    icon_width = 0
+    icon_height = 0
+    item_icon_space = 8
+}
++ label {
+    id = "__timeout__"
+    left = 21%
+    top = 85%
+    color = "#B5A07A"
+    text = "Starting in %d seconds"
+}

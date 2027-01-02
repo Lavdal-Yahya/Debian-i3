@@ -48,6 +48,14 @@ class SourceReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "differ"):
                 release.validate_export(root, set())
 
+    def test_brand_assets(self):
+        for name, digest in release.BINARY_INPUTS.items():
+            data = (ROOT/name).read_bytes()
+            self.assertEqual(release.hashlib.sha256(data).hexdigest(), digest)
+            with patch.object(release, "git", side_effect=[b"10", data+b"x"]):
+                with self.assertRaisesRegex(ValueError, "Changed artwork or font"):
+                    release.make_archive("abc", {name: ("100644", "abc")})
+
     def test_binary_refused(self):
         with patch.object(release, "git", side_effect=[b"10", b"x\0y"]):
             with self.assertRaisesRegex(ValueError, "Binary file"):

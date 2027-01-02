@@ -162,6 +162,7 @@ def extended():
     key("meta_l-l")
     time.sleep(1)
     command("pgrep -x i3lock")
+    command("test -r /usr/share/backgrounds/risha/lock.png && pgrep -ax i3lock | grep -F -- '--image=/usr/share/backgrounds/risha/lock.png'")
     screenshot("locked")
     unlock()
     if "mem" in command("cat /sys/power/state").split():

@@ -16,6 +16,13 @@ SOURCE_DATE_EPOCH=$(git -C "$repo" show -s --format=%ct "$REVISION")
 export REVISION HEIGHT SOURCE_DATE_EPOCH
 umask 022
 mkdir -m700 -- "$1"
+# Resolve user-supplied package paths before changing the working directory.
+for key in MB_PREVIOUS_CORE MB_PREVIOUS_FILES; do
+    if [[ -n ${!key:-} ]]; then
+        path=$(realpath -e -- "${!key}")
+        export "$key=$path"
+    fi
+done
 cd "$1"
 W=$(pwd -P)
 export W
@@ -26,6 +33,7 @@ mkdir checkout
 git -C "$repo" archive "$REVISION" | tar -xf - -C checkout
 here="$W/checkout/tools/live"
 python3 -IB "$here/identity.py"
+python3 -IB "$here/previous.py"
 cp "$here"/{live.list,build.list,sources.list} .
 touch state/status
 sed "s|@WORK@|$W|g" "$here/apt.conf.in" > apt.conf
@@ -52,23 +60,21 @@ done
 export CARGO_HOME="$W/cargo" CARGO_TARGET_DIR="$W/target" CARGO_BUILD_JOBS=2
 export RUSTFLAGS="--remap-path-prefix=$W=/build/magicbook"
 python3 -IB "$here/profile.py" "$W"
-# Rasterize once on the builder. The desktop only needs a PNG and xwallpaper.
-rsvg-convert -w 1920 -h 1080 -o staging/vanes-dark-1920x1080.png "$here/vanes-dark.svg"
+INTER_FONT="$W/tools/usr/share/fonts/opentype/inter/Inter-Regular.otf" \
+    sh "$here/branding/render.sh" "$W/staging/branding"
+PKG_CONFIG_SYSROOT_DIR="$W/tools" sh "$here/greeter/build.sh" "$W/staging/greeter"
+desktop-file-validate "$W/staging/greeter/risha-greeter.desktop"
 (cd source/rust && cargo fetch --locked && cargo test --frozen && cargo build --release --frozen)
 (cd source/rust/files && cargo fetch --locked && cargo test --release --frozen && cargo build --release --frozen)
 bash "$here/package.sh"
-if [[ -n ${MB_PREVIOUS_CORE:-} ]]; then
-    cp -- "$MB_PREVIOUS_CORE" staging/previous.deb
-    case $(sha256sum staging/previous.deb | cut -d' ' -f1) in
-        043fb676c4dd97ebed72042a25083baa316d200059909a0e2928ddbfa4ef435f|0fd508b08cfa79ab0e4311c4ee19ec71bf2cae863492f9fa6e6e5ad5d04db7a7|9c12fdd1b831931774ffc7ef4a8cb7cff301548e0f5295956e0fa92cf969d758) ;;
-        *) echo "Unrecognized previous core" >&2; exit 1 ;;
-    esac
-fi
 python3 -IB "$here/fetch.py" --live
 fakeroot -- bash "$here/bootstrap.sh"
 python3 -IB "$here/prepare-disk.py"
 bash "$here/run-builder.sh" | tee logs/builder
 grep -q '^MB_READY' logs/builder
+if [[ -n ${MB_PREVIOUS_CORE:-} ]]; then
+    grep -q '^MB_UPGRADE_VERIFIED' logs/builder
+fi
 bash "$here/image.sh"
 python3 -IB "$here/verify-image.py"
 sha256sum magicbook.iso staging/magicbook-*.deb build.json iso/live/packages.tsv > SHA256SUMS

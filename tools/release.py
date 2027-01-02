@@ -16,7 +16,12 @@ spec = importlib.util.spec_from_file_location("scanner", ROOT / "lib/scan.py")
 scanner = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scanner)
 
-# This project distributes text sources. A new top-level area needs review.
+# Text sources plus these exact reviewed artwork/font inputs only.
+BINARY_INPUTS = {
+    "tools/live/branding/feather.png": "f8cf33fadf7502565532e2d0af336138f53f7c51272644bd5e459c7cabb490ec",
+    "tools/live/branding/lock.png": "da00cf6a5b521294bb38c63d29296a9951864d0dc5212ff4055f6d44ae64fb99",
+    "tools/live/branding/NotoKufiArabic.ttf": "494f6b61469d7a02a2d63f0fc4930bb007388d8cfe551de5eb98354e100889f3",
+}
 AREAS = {"configs", "lib", "rust", "scripts", "tests", "tools"}
 REQUIRED = {"install.sh", "verify.sh", "tests/run.sh", "lib/desktop-files",
             "rust/Cargo.toml", "rust/Cargo.lock", "rust/files/Cargo.toml",
@@ -51,7 +56,7 @@ def snapshot(commit):
         if mode not in ("100644", "100755") or kind != "blob":
             raise ValueError(f"Only regular files are supported: {name}")
         entries[name] = (mode, oid)
-    missing = REQUIRED - entries.keys()
+    missing = (REQUIRED | BINARY_INPUTS.keys()) - entries.keys()
     if missing:
         raise ValueError(f"Missing source files: {sorted(missing)}")
     return entries
@@ -64,7 +69,10 @@ def make_archive(commit, entries):
     with tarfile.open(fileobj=buf, mode="w", format=tarfile.USTAR_FORMAT) as archive:
         for name, (mode, oid) in sorted(entries.items()):
             data = git("cat-file", "blob", oid)
-            if "\x00" in data.decode("utf-8"):
+            if name in BINARY_INPUTS:
+                if hashlib.sha256(data).hexdigest() != BINARY_INPUTS[name]:
+                    raise ValueError(f"Changed artwork or font: {name}")
+            elif "\x00" in data.decode("utf-8"):
                 raise ValueError(f"Binary file refused: {name}")
             item = tarfile.TarInfo(f"magicbook-{commit[:12]}/{name}")
             item.size = len(data)

@@ -1,0 +1,27 @@
+@import url("resource:///org/gtk/libgtk/theme/Adwaita/gtk-contained-dark.css");
+@define-color theme_bg_color #221f1b;
+@define-color theme_fg_color #eddbb8;
+@define-color theme_selected_bg_color #463d30;
+@define-color theme_selected_fg_color #ffedc9;
+#login_window, #login_window box, #login_window frame,
+#login_window .background, #login_window .content-area {
+  background: #221f1b;
+  color: #eddbb8;
+  box-shadow: none;
+  border: 0;
+}
+#login_window entry, #login_window button, #panel_window, #menubar,
+#menubar > menuitem {
+  background: #29251f;
+  color: #eddbb8;
+  border: 1px solid transparent;
+  border-radius: 0;
+  box-shadow: none;
+  text-shadow: none;
+}
+#login_window entry:focus, #login_window button:focus,
+#login_window button:hover, #menubar > menuitem:hover {
+  background: #463d30;
+  border-color: #b5a07a;
+}
+#login_window .error { color: #ffc3ad; }

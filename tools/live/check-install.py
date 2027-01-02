@@ -210,6 +210,12 @@ def installed():
         enter("id; findmnt -n /; findmnt -n /boot/efi; cat /proc/cmdline")
         enter("cat /etc/machine-id; systemctl --no-pager --failed --no-legend; dpkg --audit")
         enter("getent passwd tester; passwd -S root; ls /home; cat /etc/fstab")
+        # Artwork is a release check, never a reason to abort a user's installation.
+        enter("grep -qF /grub/themes/risha/theme.txt /boot/grub/grub.cfg && "
+              "pgrep -x risha-greeter && test -s /usr/share/risha/feather.png && "
+              "test -s /usr/share/backgrounds/risha/greeter.png && "
+              "test -s /usr/share/backgrounds/risha/lock.png && echo RISHA_ART")
+        wait("RISHA_ART")
         enter("runuser -u tester -- magicbook drift")
         if label == "first":
             enter("echo durable > /home/tester/persistence")
@@ -234,9 +240,7 @@ def installed():
         identity = machine[0]
         key("ctrl-alt-f7")
         time.sleep(1)
-        key("ctrl-a")
-        enter("tester")
-        time.sleep(1)
+        # The sole local account should be selected on both boots.
         enter(password)
         time.sleep(9)
         shot("desktop")
@@ -247,6 +251,8 @@ def installed():
         time.sleep(1)
         enter("pgrep -u tester -x i3 && pgrep -u tester -x picom && echo DESKTOP")
         wait("DESKTOP", 8)
+        enter("pgrep -x risha-greeter || echo GREETER_GONE")
+        wait("GREETER_GONE", 8)
         enter("systemctl poweroff")
         if vm.wait(timeout=50):
             raise RuntimeError("Installed poweroff failed")

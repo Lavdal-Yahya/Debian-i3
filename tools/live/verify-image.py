@@ -25,6 +25,9 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
     sp.run(["sha256sum","-c","SHA256SUMS"],check=True,cwd=dest)
     files = ["installer.py","live/vmlinuz","live/initrd.img","live/filesystem.squashfs","boot/grub/grub.cfg",
              "live/packages.tsv","live/build.json","EFI/BOOT/BOOTX64.EFI"]
+    for name in ("theme.txt", "boot.png", "inter.pf2", "focus_c.png"):
+        files.append("boot/grub/risha/"+name)
+    files.append("boot/grub/ascii.pf2")
     for name in files:
         def digest(path):
             with path.open("rb") as f:
@@ -69,10 +72,24 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
     verify_file(work/"staging/magicbook-picom", Path("usr/local/bin/magicbook-picom"))
     if cat("etc/firefox-esr/magicbook.js").strip() != b'pref("media.av1.enabled", false);':
         raise RuntimeError("Unexpected Firefox AV1 default")
-    if "xwallpaper" not in installed:
-        raise RuntimeError("Missing wallpaper setter")
-    wallpaper = "vanes-dark-1920x1080.png"
-    verify_file(work/"staging"/wallpaper, Path("usr/share/backgrounds/risha")/wallpaper)
+    if "xwallpaper" in installed or not {"fonts-inter", "fonts-jetbrains-mono"} <= installed.keys():
+        raise RuntimeError("Unexpected desktop package set")
+    greeter = work/"staging/greeter"
+    verify_file(greeter/"risha-greeter", Path("usr/libexec/risha-greeter"))
+    verify_file(greeter/"risha-greeter.desktop", Path("usr/share/xgreeters/risha-greeter.desktop"))
+    verify_file(greeter/"feather.png", Path("usr/share/risha/feather.png"))
+    art = work/"staging/branding"
+    verify_file(art/"gtk.css", Path("usr/share/themes/Risha/gtk-3.0/gtk.css"))
+    verify_file(art/"NotoKufiArabic.ttf", Path("usr/local/share/fonts/risha/NotoKufiArabic.ttf"))
+    verify_file(art/"Kufi-LICENSE", Path("usr/local/share/doc/risha/Kufi-LICENSE"))
+    for name in ("greeter.png", "lock.png"):
+        verify_file(art/name, Path("usr/share/backgrounds/risha")/name)
+    verify_file(art/"greeter.conf", Path("usr/share/lightdm/lightdm-gtk-greeter.conf.d/90-risha.conf"))
+    verify_file(art/"grub.cfg", Path("etc/default/grub.d/90-risha.cfg"))
+    for item in (art/"grub").iterdir():
+        verify_file(item, Path("usr/share/grub/themes/risha")/item.name)
+        if item.read_bytes() != (dest/"boot/grub/risha"/item.name).read_bytes():
+            raise RuntimeError("GRUB artwork differs between live and installed menus")
     profile = work/"staging/profile"
     for item in profile.rglob("*"):
         if item.is_file():
@@ -95,6 +112,8 @@ with tempfile.TemporaryDirectory(dir=work) as folder:
     names = sp.check_output(["unsquashfs","-ls",squash],text=True).splitlines()
     for entry in names:
         path = entry.removeprefix("squashfs-root/")
+        if path.endswith(("/risha-display", "/vanes-dark-1920x1080.png")):
+            raise RuntimeError("Wallpaper automation leaked into image")
         if (path.startswith("home/") and path.split("/")[1] != "live"
                 or path.startswith(("root/.ssh/","etc/ssh/ssh_host_","build/","home/live/.ssh/"))
                 or Path(path).name in {".bash_history", ".zsh_history", "random-seed"}):

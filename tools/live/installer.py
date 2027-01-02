@@ -1,5 +1,6 @@
 #!/usr/bin/python3 -IB
 """Interactive offline installation, only from the dedicated live UEFI boot."""
+from collections import Counter
 import contextlib
 import curses
 import grp
@@ -40,13 +41,37 @@ def step(code, message=None):
             Path("/dev/ttyS0").write_text(f"MB_INSTALL {code}\n")
 
 
+def readable(value, limit):
+    # curses replaces non-ASCII and clips long lines. Never confirm a lossy ID.
+    return (isinstance(value, str) and 0 < len(value) <= limit
+            and value.isascii() and value.isprintable() and bool(value.strip()))
+
+
 def eligible(disk, source):
-    return (disk["type"] == "disk" and DISK.fullmatch(disk["name"])
-            and disk["name"] != source and disk["size"] >= MINIMUM
-            and not disk["ro"] and not disk["rm"] and not disk["hotplug"]
-            and disk["tran"] not in ("usb", "firewire", "iscsi", "fc")
-            and disk["serial"] and disk["serial"].strip()
-            and not any(disk["mountpoints"]))
+    name = disk.get("name")
+    if not readable(name, 16) or not DISK.fullmatch(name) or name == source:
+        return False
+    # virtio-blk can omit both MODEL and TRAN. Only allow this exception
+    # for a named virtual disk with an explicit, verifiable serial.
+    virtual = name.startswith("vd")
+    transport = disk.get("tran")
+    model = disk.get("model")
+    return (disk.get("type") == "disk"
+            and isinstance(disk.get("size"), int) and disk["size"] >= MINIMUM
+            and all(disk.get(flag) is False for flag in ("ro", "rm", "hotplug"))
+            and (transport in (None, "", "virtio") if virtual
+                 else transport in ("ata", "sata", "sas", "nvme"))
+            and (readable(model, 60) or (virtual and model in (None, "")))
+            and readable(disk.get("serial"), 60)
+            and isinstance(disk.get("mountpoints"), list) and not any(disk["mountpoints"]))
+
+
+def candidates(rows, source):
+    # Count even excluded disks so an attached duplicate cannot mask ambiguity.
+    counts = Counter(row["serial"].strip().casefold() for row in rows
+                     if row.get("type") == "disk" and isinstance(row.get("serial"), str))
+    return [row for row in rows if eligible(row, source)
+            and counts[row["serial"].strip().casefold()] == 1]
 
 
 def inventory():
@@ -59,9 +84,7 @@ def inventory():
     mounted = {line.split()[2] for line in Path("/proc/self/mountinfo").read_text().splitlines()}
     swaps = {Path(line.split()[0]).resolve().name for line in Path("/proc/swaps").read_text().splitlines()[1:]}
     disks = {}
-    for row in rows:
-        if not eligible(row, parent):
-            continue
+    for row in candidates(rows, parent):
         name = row["name"]
         dev = Path("/sys/class/block", name)
         nodes = [dev] + [p.parent for p in dev.glob("*/partition")]
@@ -71,6 +94,8 @@ def inventory():
         if not (dev/"diskseq").exists():
             continue
         row["sequence"] = (dev/"diskseq").read_text().strip()
+        if not row["sequence"].isdigit():
+            continue
         row["path"] = str(dev.resolve())
         row["partitions"] = sorted((p.name, (p/"size").read_text()) for p in nodes)
         disks[name] = row
@@ -117,6 +142,8 @@ def partition(disk):
     device = "/dev/" + name
     prefix = device + ("p" if name[-1].isdigit() else "")
     esp, root = prefix+"1", prefix+"2"
+    require(Path("/sys/class/block", name, "diskseq").read_text().strip() == disk["sequence"],
+            "Disk replaced before partitioning")
     run("sfdisk", "--lock=yes", "--wipe=always", "--wipe-partitions=always", device,
         data="label: gpt\nsize=512MiB, type=U\ntype=L\n")
     run("udevadm", "settle", "--timeout=30")
@@ -128,6 +155,13 @@ def partition(disk):
     run("mkfs.fat", "-F", "32", "-n", "MBEFI", esp)
     run("mkfs.ext4", "-q", "-L", "MBROOT", root)
     return esp, root
+
+
+# Separate X displays keep the greeter's retained pixmap out of i3.
+INSTALLED_SEAT = (
+    "[Seat:*]\nuser-session=i3\ngreeter-session=risha-greeter\nallow-guest=false\n"
+    "greeter-hide-users=false\ngreeter-show-manual-login=true\nxserver-share=false\n"
+)
 
 
 def configure(target, esp, root, user, password):
@@ -147,10 +181,9 @@ def configure(target, esp, root, user, password):
                  "usr/lib/magicbook/live-shutdown", "etc/systemd/system/magicbook-install.service",
                  "etc/lightdm/lightdm.conf.d/80-magicbook.conf"):
         (target/name).unlink()
-    (target/"etc/lightdm/lightdm.conf.d/80-installed.conf").write_text(
-        "[Seat:*]\nuser-session=i3\nallow-guest=false\n")
+    (target/"etc/lightdm/lightdm.conf.d/80-installed.conf").write_text(INSTALLED_SEAT)
     (target/"etc/default/grub").write_text(
-        'GRUB_TIMEOUT=4\nGRUB_DISTRIBUTOR=MagicBook\nGRUB_DISABLE_OS_PROBER=true\n'
+        'GRUB_TIMEOUT=4\nGRUB_DISTRIBUTOR=Risha\nGRUB_DISABLE_OS_PROBER=true\n'
         'GRUB_CMDLINE_LINUX_DEFAULT="quiet"\n')
     (target/"etc/machine-id").write_text("")
     (target/"etc/resolv.conf").unlink(missing_ok=True)
@@ -169,7 +202,7 @@ def configure(target, esp, root, user, password):
     step("BOOTLOADER", "4/4   Building initramfs and installing UEFI GRUB...")
     chroot("update-initramfs", "-u", "-k", "all")
     chroot("grub-install", "--target=x86_64-efi", "--efi-directory=/boot/efi",
-           "--bootloader-id=MagicBook", "--removable", "--no-nvram", "--recheck")
+           "--bootloader-id=Risha", "--removable", "--no-nvram", "--recheck")
     chroot("update-grub")
     cfg = (target/"boot/grub/grub.cfg").read_text()
     require("root=UUID="+root_id in cfg and "boot=live" not in cfg and
@@ -225,9 +258,13 @@ def valid_password(value):
             and bool(value.strip()) and ":" not in value)
 
 
+def model_label(disk):
+    return disk.get("model") or "VirtIO (model unavailable)"
+
+
 def disk_info(disk):
-    return [f"{disk['model']}   /dev/{disk['name']}",
-            f"{disk['size']/GIB:.1f} GiB   Serial {disk['serial']}"]
+    return [f"/dev/{disk['name']}   {disk['size']/GIB:.1f} GiB",
+            f"Model    {model_label(disk)}", f"Serial   {disk['serial']}"]
 
 
 class Wizard:
@@ -376,12 +413,13 @@ class Wizard:
         if not disks:
             step("NO_DISK")
             result = self.menu("No eligible internal disks",
-                ["USB, removable, mounted, busy or unidentified disks are excluded.",
+                ["USB, removable, mounted and busy disks are excluded.",
+                 "Check the model, connection and unique serial number.",
                  "The minimum capacity is 16 GiB. No disk changes were made."],
                 ["Scan again", "Power off"])
             return False if result == 1 else None
         step("SELECT")
-        options = [f"{d['model'][:22]}  {d['size']/GIB:.1f} GiB  {d['name']}  S/N ...{d['serial'][-8:]}"
+        options = [f"{d['name']}  {d['size']/GIB:.1f} GiB  {model_label(d)[:18]}  ...{d['serial'][-8:]}"
                    for d in disks]
         result = self.menu("01   Choose an internal disk",
             ["This installer replaces the entire selected disk.",
